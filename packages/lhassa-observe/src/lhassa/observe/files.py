@@ -303,9 +303,12 @@ class FilesObserver:
             if self.skipped:
                 note += f", skipped {len(self.skipped)}"
             self._on_state("active", note)
+            # poll(), not select(): select() raises "filedescriptor out of range" for any
+            # fd number above 1023, which a long-lived process can reach.
+            poller = select.poll()
+            poller.register(self._ino.fd, select.POLLIN)
             while not stop.is_set():
-                ready, _, _ = select.select([self._ino.fd], [], [], 0.5)
-                if not ready:
+                if not poller.poll(500):
                     continue
                 try:
                     data = os.read(self._ino.fd, 65536)

@@ -172,3 +172,33 @@ def test_unpaired_move_out_is_a_delete(tmp_path):
     w.close()
     ev = read_log(next((tmp_path / "rec").rglob("*.jsonl")))[0][0]
     assert ev["type"] == "delete" and ev["path"] == "gone.txt"
+
+
+@needs_inotify
+def test_the_observer_works_when_its_fd_number_is_above_the_select_limit(tmp_path):
+    """select() cannot take fd >= 1024; a long-lived service can get there."""
+    import resource
+
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    if hard != resource.RLIM_INFINITY and hard < 1100:
+        pytest.skip("fd limit too low to push the inotify fd past 1023")
+    resource.setrlimit(resource.RLIMIT_NOFILE, (max(soft, 1100), hard))
+    held = []
+    try:
+        while True:  # fill the low fd numbers so the inotify fd lands above 1023
+            fd = os.open(os.devnull, os.O_RDONLY)
+            held.append(fd)
+            if fd > 1030:
+                break
+        root = tmp_path / "watched"
+        root.mkdir()
+        obs, w, stop, t, states = _run(tmp_path, [Folder(str(root))])
+        assert states[0][0] == "active"
+        (root / "a.txt").write_text("x")
+        _wait(w, 1)
+        evs = _finish(w, stop, t, tmp_path)
+        assert ("create", "a.txt") in [(e["type"], e["path"]) for e in evs]
+    finally:
+        for fd in held:
+            os.close(fd)
+        resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))
