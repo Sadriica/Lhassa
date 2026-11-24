@@ -48,13 +48,14 @@ se promete para ninguna fecha.
 | Existe hoy | Planificado |
 |---|---|
 | El bucle hace-y-duerme y el plano determinista de $0 (heartbeat, watchlist, reflejos, monitor, digest) | Un pipeline offline que resume el historial y conserva lo que importa |
-| Memoria por capas: hechos tipados, caché de trabajo, recuperación semántica, recall FTS5 sobre episodios pasados | Política de energía por contexto (hoy los observadores solo leen cifras de energía y recursos; nada cambia el perfil de energía de la máquina) |
+| Memoria por capas: hechos tipados, caché de trabajo, recuperación semántica, recall FTS5 sobre episodios pasados | Política de energía por contexto que actúa (hoy un asesor de solo lectura solo sugiere un perfil; nada cambia el perfil de energía de la máquina) |
 | Seguridad: allowlist deny-by-default, cuarentena para el código auto-escrito, tareas firmadas con Ed25519, aprobaciones, log append-only | Una cola para el trabajo no vital, para no quemar la máquina con él |
 | Proveedores de modelos intercambiables (varios alojados, uno local) y adaptadores de harness (`opencode`, `claude`, `codex`) | Desafíos de acceso: un agente externo que pide una carpeta restringida es interrogado, no permitido ni negado en silencio |
 | Capability packs: `api`, `bench`, `calendar`, `cv`, `research`, `telegram`, `tui`, `voice`, `observe`, `ledger` | Entrenamiento y destilación de modelos propios de Lhassa |
 | Historial: un registrador de runs append-only (`lhassa/record`, `lhassa/harness/recorder.py`) y el libro mayor de auditoría de agentes (`lhassa-ledger`) | Varias máquinas que reportan a un servidor central |
 | Revisión previa determinista: `lhassa review`, hooks de git y un hook de Claude Code | Una jerarquía de organizaciones (roles dentro de ellas; los miembros pueden ser tareas, agentes o aplicaciones) |
 | Observadores de solo lectura (`lhassa-observe`: sistema, Sway, shell, archivos), apagados hasta que los configuras | |
+| Un asesor de energía de solo lectura: sugiere un perfil según el contexto (carga, clase de la app activa, batería, temperatura) e informa cuántas veces coincides; nunca cambia el perfil (apagado hasta que lo configures) | |
 | Un widget de barra de estado para Waybar | |
 | Mantenimiento de la cola de aprobaciones: las autopropuestas sin respuesta caducan por antigüedad o por tope, sin contar como decisión | |
 | Un banco medido de modelos locales pequeños sobre la suite de tareas ([doc/small-models.md](doc/small-models.md)) | |

@@ -33,15 +33,16 @@ built and tested in this repository today:
 - review before it leaves: `lhassa review`, deterministic, with git hooks and a
   Claude Code hook (they warn and record; strict mode is opt-in);
 - read-only observers (`lhassa-observe`: system, Sway, shell, files), off until
-  configured;
+  configured, and a read-only power advisor that suggests a profile and reports
+  how often the owner agrees (it never changes the profile);
 - a Waybar status-bar widget, and approval-queue expiry and maintenance;
 - a measured benchmark of small local models on a task suite
   (`doc/small-models.md`), and the `research` pack with its two-approval
   adoption protocol.
 
 **Planned, not built:** an offline pipeline that summarises the history; power
-policy by context (today the observers only read power and resource figures and
-nothing changes the machine's profile); a queue for non-vital work; access
+policy by context that acts (today a read-only advisor only suggests a profile and
+measures how often the owner agrees; nothing changes the machine's profile); a queue for non-vital work; access
 challenges for external agents asking for restricted folders; training and
 distillation of Lhassa's own models; several machines reporting to one central
 server; and a hierarchy of organisations (roles inside them, with tasks, agents
