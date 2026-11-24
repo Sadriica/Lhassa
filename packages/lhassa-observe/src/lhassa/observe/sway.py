@@ -125,6 +125,37 @@ def _recv_frames(sock: socket.socket, buf: bytes) -> tuple[list[tuple[int, Any]]
     return parse_frames(buf + data)
 
 
+def discover_socket() -> str:
+    """The sway IPC socket to use now, or ``""``.
+
+    ``$SWAYSOCK`` when it names a socket that exists; otherwise the newest
+    ``$XDG_RUNTIME_DIR/sway-ipc.*.sock`` owned by this user. A service that starts
+    before sway exports ``SWAYSOCK`` (or outlives a sway restart, which renames the
+    socket) would otherwise stay blind until restarted.
+    """
+    import glob
+    import stat as _stat
+
+    env = os.environ.get("SWAYSOCK", "")
+    try:
+        if env and _stat.S_ISSOCK(os.stat(env).st_mode):
+            return env
+    except OSError:
+        pass
+    runtime = os.environ.get("XDG_RUNTIME_DIR", "")
+    if not runtime:
+        return ""
+    found = []
+    for cand in glob.glob(os.path.join(runtime, "sway-ipc.*.sock")):
+        try:
+            st = os.stat(cand)
+        except OSError:
+            continue
+        if _stat.S_ISSOCK(st.st_mode) and st.st_uid == os.getuid():
+            found.append((st.st_mtime, cand))
+    return max(found)[1] if found else ""
+
+
 class SwayObserver:
     name = "sway"
 
@@ -135,19 +166,31 @@ class SwayObserver:
         titles: bool = False,
         socket_path: Optional[str] = None,
         backoff: tuple[float, float] = (1.0, 60.0),
+        rediscover: float = 0.0,
         on_state: Callable[[str, str], None] = lambda state, note: None,
     ) -> None:
         self.writer = writer
         self.state = SwayState(titles=titles)
+        # An explicit socket_path pins the socket (tests, ``--socket``); otherwise the
+        # socket is found with discover_socket() at every (re)connection. With
+        # ``rediscover`` seconds > 0 the observer keeps waiting for a socket to appear
+        # instead of returning "inactive" at once (the service uses 15 s).
+        self._pinned = socket_path
         self.path = socket_path if socket_path is not None else os.environ.get("SWAYSOCK", "")
         self.backoff = backoff
+        self.rediscover = rediscover
         self._on_state = on_state
 
-    def _session(self, stop: threading.Event) -> None:
+    def _resolve(self) -> str:
+        if self._pinned is not None:
+            return self._pinned
+        return discover_socket()
+
+    def _session(self, stop: threading.Event, path: str) -> None:
         sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
             sock.settimeout(5.0)
-            sock.connect(self.path)
+            sock.connect(path)
             sock.sendall(pack(MSG_GET_WORKSPACES))
             buf = b""
             frames: list[tuple[int, Any]] = []
@@ -171,13 +214,21 @@ class SwayObserver:
             sock.close()
 
     def run(self, stop: threading.Event) -> None:
-        if not self.path:
-            self._on_state("inactive", "no SWAYSOCK in the environment")
-            return
         delay = self.backoff[0]
+        waiting = False
         while not stop.is_set():
+            path = self._resolve()
+            if not path:
+                if not waiting:
+                    self._on_state("inactive", "no sway socket (SWAYSOCK unset or not found)")
+                if not self.rediscover:
+                    return
+                waiting = True
+                stop.wait(self.rediscover)
+                continue
+            waiting = False
             try:
-                self._session(stop)
+                self._session(stop, path)
                 delay = self.backoff[0]
             except (OSError, ConnectionError, ValueError) as exc:
                 self._on_state("retrying", f"{type(exc).__name__}, next try in {delay:g}s")

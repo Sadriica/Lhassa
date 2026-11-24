@@ -134,3 +134,65 @@ def test_full_session_against_a_fake_sway(tmp_path):
     kinds = [(e["t"], e.get("workspace"), e.get("app_id")) for e in events]
     assert ("window_focus", "5", "foot") in kinds and ("workspace_focus", "6", None) in kinds
     assert all("title" not in e and "secret" not in json.dumps(e) for e in events)
+
+
+# ── finding the socket when SWAYSOCK is missing or stale ─────────────────────
+
+def _make_sock(path):
+    import socket as _s
+
+    srv = _s.socket(_s.AF_UNIX, _s.SOCK_STREAM)
+    srv.bind(str(path))
+    return srv
+
+
+def test_discover_prefers_a_live_swaysock(tmp_path, monkeypatch):
+    from lhassa.observe.sway import discover_socket
+
+    sock = tmp_path / "pinned.sock"
+    srv = _make_sock(sock)
+    monkeypatch.setenv("SWAYSOCK", str(sock))
+    assert discover_socket() == str(sock)
+    srv.close()
+
+
+def test_discover_falls_back_to_the_newest_socket_in_the_runtime_dir(tmp_path, monkeypatch):
+    import os
+
+    from lhassa.observe.sway import discover_socket
+
+    runtime = tmp_path / "rt"
+    runtime.mkdir()
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(runtime))
+    monkeypatch.setenv("SWAYSOCK", str(tmp_path / "stale-after-a-restart.sock"))  # does not exist
+    old = _make_sock(runtime / "sway-ipc.1000.111.sock")
+    new = _make_sock(runtime / "sway-ipc.1000.222.sock")
+    os.utime(runtime / "sway-ipc.1000.111.sock", (1, 1))
+    (runtime / "sway-ipc.1000.333.sock").write_text("not a socket")  # a plain file is ignored
+    assert discover_socket() == str(runtime / "sway-ipc.1000.222.sock")
+    old.close()
+    new.close()
+
+
+def test_discover_finds_nothing_without_a_socket(tmp_path, monkeypatch):
+    from lhassa.observe.sway import discover_socket
+
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "empty"))
+    assert discover_socket() == ""
+
+
+def test_with_rediscover_the_observer_waits_for_the_socket_and_stops_on_request(tmp_path):
+    states = []
+    obs = SwayObserver(ObserveWriter("sway", tmp_path, "i"), rediscover=0.02,
+                       on_state=lambda *a: states.append(a))
+    stop = threading.Event()
+    t = threading.Thread(target=obs.run, args=(stop,))
+    t.start()
+    for _ in range(200):
+        if states:
+            break
+        threading.Event().wait(0.01)
+    stop.set()
+    t.join(3)
+    assert not t.is_alive()
+    assert [s[0] for s in states] == ["inactive"]  # reported once, not on every poll

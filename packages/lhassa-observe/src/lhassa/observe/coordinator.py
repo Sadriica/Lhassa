@@ -83,7 +83,8 @@ class Coordinator:
                     sys_root=self.sys_root, on_state=on,
                 )
             elif name == "sway":
-                obs = SwayObserver(w, titles=self.cfg.sway_titles, socket_path=self.swaysock, on_state=on)
+                obs = SwayObserver(w, titles=self.cfg.sway_titles, socket_path=self.swaysock,
+                                   rediscover=15.0, on_state=on)
             elif name == "shell":
                 obs = ShellObserver(
                     w, directory=self.shell_dir, full_command=self.cfg.shell_full_command, on_state=on

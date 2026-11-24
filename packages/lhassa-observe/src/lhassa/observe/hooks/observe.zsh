@@ -31,7 +31,10 @@ __lhassa_precmd() {
   [[ -n $__lhassa_t0 ]] || return $rc
   local t0=$__lhassa_t0 tok=$__lhassa_tok full=$__lhassa_full pid
   __lhassa_t0= __lhassa_tok= __lhassa_full=
-  { read -r pid < "$__lhassa_dir/shell.pid"; } 2>/dev/null; [[ -n $pid ]] || return $rc
+  local stamp
+  { read -r pid stamp < "$__lhassa_dir/shell.pid"; } 2>/dev/null; [[ -n $pid ]] || return $rc
+  # A stamp older than 30 s means the receiver is wedged: do not fill the FIFO.
+  [[ -z $stamp || $stamp == *[!0-9]* ]] || (( EPOCHSECONDS - stamp <= 30 )) || return $rc
   [[ -d /proc/$pid && -p $__lhassa_dir/shell.fifo ]] || return $rc
   printf 'L1\037zsh\037%s\037%d\037%d\037%s\037%s\n' \
     "$PWD" "$rc" $(( int((EPOCHREALTIME - t0) * 1000) )) "$tok" "$full" 2>/dev/null 1<>"$__lhassa_dir/shell.fifo"
