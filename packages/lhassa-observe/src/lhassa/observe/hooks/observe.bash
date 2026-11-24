@@ -33,7 +33,11 @@ __lhassa_precmd() {
   [[ -n $__lhassa_t0 ]] || return $rc
   local t0=$__lhassa_t0 tok=$__lhassa_tok t1=${EPOCHREALTIME/[.,]/} full= pid
   __lhassa_t0= __lhassa_tok=
-  { read -r pid < "$__lhassa_dir/shell.pid"; } 2>/dev/null; [[ -n $pid ]] || return $rc
+  local stamp
+  { read -r pid stamp < "$__lhassa_dir/shell.pid"; } 2>/dev/null; [[ -n $pid ]] || return $rc
+  # The receiver stamps the file every few seconds: a stamp older than 30 s means it is
+  # wedged, and a full FIFO would block this prompt. No stamp (an old receiver): no check.
+  [[ -z $stamp || $stamp == *[!0-9]* ]] || (( EPOCHSECONDS - stamp <= 30 )) || return $rc
   [[ -d /proc/$pid && -p $__lhassa_dir/shell.fifo ]] || return $rc
   if [[ -n ${LHASSA_OBSERVE_FULL-} ]]; then
     full=$(HISTTIMEFORMAT= history 1)

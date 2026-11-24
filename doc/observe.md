@@ -142,10 +142,14 @@ Common envelope (from `lhassa.record`): `v`, `run`, `source` (`observe.<name>`),
 
 ## Limits and known risks
 
-* The FIFO holds 64 KiB. If the receiver dies and its pid is reused by another
-  process, a shell could fill the FIFO and block on its next prompt. The pid file
-  is removed on a clean stop and re-checked on every prompt; a hard crash plus pid
-  reuse is the residual case.
+* The FIFO holds 64 KiB, and a shell that writes into a full FIFO would block on its
+  next prompt. Two guards keep that from happening: the hook checks that the receiver's
+  pid is alive on every prompt, and the receiver stamps its pid file (`<pid> <epoch
+  seconds>`) every 5 seconds from the same loop that drains the FIFO, so a receiver
+  that is alive but wedged stops getting records after 30 seconds (about 30 seconds of
+  commands, far below 64 KiB). The residual case is a hard crash plus a reused pid
+  inside those 30 seconds. An older receiver that writes only the pid is still served
+  (no stamp, no check).
 * The never-keep verdict is cached for 30 s per string (keyed by `HOME` and the
   extra-rules file), so a rule added while running applies within half a minute.
 * The system sampler spends most of its time reading `thermal`/`hwmon` files

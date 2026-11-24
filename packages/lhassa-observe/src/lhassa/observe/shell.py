@@ -33,6 +33,7 @@ import selectors
 import socket
 import stat
 import threading
+import time
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -44,6 +45,11 @@ from lhassa.record import WITHHELD, withheld_rule_in_text
 SEP = "\x1f"
 VERSION = "L1"
 SHELLS = frozenset({"bash", "zsh"})
+# The receiver stamps its pid file every few seconds, and the hooks stop sending when the
+# stamp is older than STALE_AFTER: a receiver that is alive but wedged (not draining
+# the FIFO) would otherwise let the 64 KiB pipe fill up and block a shell's prompt.
+HEARTBEAT_EVERY = 5.0
+STALE_AFTER = 30
 MAX_RECORD = 4000  # below PIPE_BUF (4096) so a FIFO write stays atomic
 CWD_MAX = 512
 FULL_MAX = 500
@@ -150,6 +156,7 @@ class ShellObserver:
         self.sock_path = self.dir / "shell.sock"
         self.pid_path = self.dir / "shell.pid"
         self.rejected = 0
+        self._last_beat = 0.0
 
     # -- setup / teardown -------------------------------------------------
 
@@ -186,6 +193,23 @@ class ShellObserver:
             except OSError:
                 pass
 
+    def _beat(self, force: bool = False) -> None:
+        """Rewrite the pid file as ``<pid> <epoch seconds>``, atomically (the heartbeat)."""
+        now = time.time()
+        if not force and now - self._last_beat < HEARTBEAT_EVERY:
+            return
+        self._last_beat = now
+        tmp = self.pid_path.with_suffix(".pid.tmp")
+        try:
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            try:
+                os.write(fd, f"{os.getpid()} {int(now)}\n".encode())
+            finally:
+                os.close(fd)
+            os.replace(tmp, self.pid_path)
+        except OSError as exc:  # a missed beat only makes the hooks go quiet; never fatal
+            logger.debug(f"[observe.shell] heartbeat failed: {exc}")
+
     # -- the loop -----------------------------------------------------------
 
     def _handle(self, raw: bytes) -> None:
@@ -207,13 +231,13 @@ class ShellObserver:
         try:
             fifo_fd = self._open_fifo()
             sock = self._open_socket()
-            self.pid_path.write_text(f"{os.getpid()}\n")
-            os.chmod(self.pid_path, 0o600)
+            self._beat(force=True)
             sel.register(fifo_fd, selectors.EVENT_READ, "fifo")
             sel.register(sock, selectors.EVENT_READ, "sock")
             self._on_state("active", f"listening in {self.dir}")
             buf = b""
             while not stop.is_set():
+                self._beat()
                 for key, _ in sel.select(timeout=0.5):
                     if key.data == "fifo":
                         try:

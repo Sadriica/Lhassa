@@ -112,7 +112,7 @@ def test_socket_and_fifo_are_private_and_both_deliver(receiver, tmp_path):
     _wait(w, 2)
     cmds = sorted(e["cmd"] for e in _events(tmp_path))
     assert cmds == ["ls", "make"] and obs.rejected == 1
-    assert (d / "shell.pid").read_text().strip() == str(os.getpid())
+    assert (d / "shell.pid").read_text().split()[0] == str(os.getpid())
 
 
 def test_never_keep_cwd_is_withheld(receiver, tmp_path, monkeypatch):
@@ -188,3 +188,54 @@ def test_bash_hook_preserves_exit_status(receiver):
                        input=f"source {HOOK}\nfalse\necho rc=$?\n", text=True, env=env,
                        capture_output=True, timeout=20)
     assert "rc=1" in r.stdout
+
+
+# ── the heartbeat: a wedged receiver must not let the FIFO fill a prompt ─────
+
+def test_the_pid_file_carries_a_fresh_heartbeat_stamp(receiver, monkeypatch):
+    obs, w, d = receiver
+    pid, stamp = (d / "shell.pid").read_text().split()
+    assert pid == str(os.getpid()) and abs(int(stamp) - time.time()) < 5
+    assert os.stat(d / "shell.pid").st_mode & 0o777 == 0o600
+    monkeypatch.setattr(time, "time", lambda: 1_700_000_000.0)
+    obs._beat(force=True)
+    assert (d / "shell.pid").read_text().split() == [str(os.getpid()), "1700000000"]
+    obs._beat()  # inside the interval: no rewrite
+    monkeypatch.setattr(time, "time", lambda: 1_700_000_003.0)
+    obs._beat()
+    assert (d / "shell.pid").read_text().split()[1] == "1700000000"
+    monkeypatch.setattr(time, "time", lambda: 1_700_000_006.0)
+    obs._beat()
+    assert (d / "shell.pid").read_text().split()[1] == "1700000006"
+
+
+def _run_hook(d, commands):
+    env = {**os.environ, "LHASSA_OBSERVE_DIR": str(d), "HISTFILE": "/dev/null"}
+    return subprocess.run(["bash", "--norc", "--noprofile", "-i"], input=f"source {HOOK}\n{commands}\n",
+                          text=True, env=env, capture_output=True, timeout=20)
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def test_the_hook_stays_quiet_when_the_receiver_heartbeat_is_stale(receiver, tmp_path):
+    obs, w, d = receiver
+    (d / "shell.pid").write_text(f"{os.getpid()} {int(time.time()) - 120}\n")  # alive but wedged
+    r = _run_hook(d, "false\ntrue")
+    time.sleep(0.6)
+    assert r.returncode == 0 and "No such file" not in r.stderr
+    assert list((tmp_path / "rec").rglob("*.jsonl")) == []  # no event reached the observer
+    # and it can never have written into the pipe: nothing is waiting in the FIFO
+    fd = os.open(d / "shell.fifo", os.O_RDONLY | os.O_NONBLOCK)
+    try:
+        with pytest.raises(BlockingIOError):
+            os.read(fd, 10)
+    finally:
+        os.close(fd)
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def test_the_hook_still_sends_with_a_fresh_stamp_and_with_an_old_style_pid_file(receiver, tmp_path):
+    obs, w, d = receiver
+    (d / "shell.pid").write_text(f"{os.getpid()}\n")  # a receiver from before the heartbeat
+    _run_hook(d, "false")
+    _wait(w, 1)
+    assert [e["cmd"] for e in _events(tmp_path)] == ["false"]
