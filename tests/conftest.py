@@ -169,6 +169,19 @@ def _isolate_brain_db(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolate_audit_log(tmp_path, monkeypatch):
+    """Never let a test write the real ~/.lhassa/audit.json.
+
+    ``AppState.replace_audit_events`` / ``record_audit_event`` persist to
+    ``AppState._AUDIT_PATH``; unpatched, every suite run overwrote the owner's
+    audit log with the fixtures of ``tests/test_state.py``.
+    """
+    from lhassa.state import AppState
+
+    monkeypatch.setattr(AppState, "_AUDIT_PATH", tmp_path / "conftest_audit.json")
+
+
+@pytest.fixture(autouse=True)
 def _reset_seen_telegram_updates():
     """Give every test a fresh chat door: no seen updates, no conversation state.
 
