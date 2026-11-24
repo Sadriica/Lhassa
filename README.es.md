@@ -4,7 +4,7 @@
 
 <h1 align="center">Lhassa</h1>
 
-<p align="center"><b>Construye el cerebro, alquila el cuerpo.</b></p>
+<p align="center"><b>Un runtime personal que observa, registra y gobierna lo que corre en tu máquina.</b></p>
 
 <p align="center">Un proyecto de <a href="https://witara.site">Witara</a>; software calmado, consejo no control.</p>
 
@@ -17,87 +17,88 @@
 
 ---
 
-Lhassa es un **cerebro** personal y persistente; una identidad que vive
-despierta todo el día a $0, orquesta modelos y herramientas alquiladas, se gana
-su autonomía con confianza verificada, y crece de un cerebro a una organización.
+Lhassa es un **runtime de gobierno a nivel de sistema**. Observa, registra,
+revisa y gobierna los agentes, los archivos y la máquina donde corre; te ayuda
+a decidir y a actuar sobre lo que ve; y lo hace sobre todo con modelos locales
+pequeños que sigue midiendo y mejorando. También es un proyecto de
+investigación continua: cada técnica que adopta se mide antes, a la vista.
+
+Es personal primero: el autor lo corre en su propia máquina y responde a un
+registro de auditoría que el autor controla. Es un proyecto de
+[Witara](https://witara.site) y podría llegar a ser un producto más adelante;
+nada aquí promete fechas ni planes.
 
 Lleva el nombre de Lhasa, la ciudad en el techo del mundo: un lugar al que los
-peregrinos llegan despacio, a propósito. Lo durable aquí es *quién es Lhassa*;
-su memoria, su juicio, su historial de confianza. Los modelos, harnesses y
-herramientas son músculo intercambiable, alquilado por horas y reemplazable sin
-cirugía. Esa es toda la tesis: **construye el cerebro, alquila el cuerpo.**
+peregrinos llegan despacio, a propósito. El mismo temperamento da forma al
+diseño: **el estado vive en disco, un plano determinista de $0 hace casi todo, y
+solo se llama a un modelo cuando el juicio no se puede evitar.** Los modelos,
+harnesses y herramientas son piezas intercambiables; lo que dura es el
+registro, las políticas y el historial de confianza.
 
-> Esto no es un chatbot con cron jobs. Es un organismo **hace-y-duerme**: el
-> estado vive en disco, un heartbeat lo avanza un tick determinista cada dos
-> minutos, y pensar (una llamada real a un modelo) es la excepción, no la
-> regla.
+> Esto no es un chatbot con cron jobs. Es un runtime **hace-y-duerme**: un
+> heartbeat lo avanza un tick determinista cada dos minutos, y pensar (una
+> llamada real a un modelo) es la excepción, no la regla.
 
-## Qué es esto
+## Qué existe y qué está planificado
 
-Lhassa es el **cerebro soberano** propio del autor: corre en su máquina, lo
-recuerda entre cada sesión, no cuesta nada mantener despierto, y responde a
-un registro auditable que el autor controla. Una apuesta radical guía todo el
-diseño: **pensar es la excepción.** Un plano determinista de $0 resuelve casi
-todo; solo se toca un modelo cuando el juicio de verdad no se puede evitar.
-Todo lo demás; la soberanía, la memoria, las herramientas que se forja solo,
-el org de cerebros; sale de ahí.
+Todo lo de la primera columna corre hoy, está en este repositorio y está
+cubierto por tests. La segunda columna es planificada: no está construida y no
+se promete para ninguna fecha.
 
-El código es público (este repo, AGPL-3.0) por dos razones: es la
-implementación de referencia del diseño de arriba, y es la fuente de
-evidencia de un proyecto hermano de [Witara](https://witara.site) que
-necesita un sistema real con historial de uso real para poder medirse contra
-algo. No se ofrece aquí como producto hospedado ni como servicio para otras
-personas; si corres tu propia instancia, obtienes exactamente lo mismo que
-tiene el autor, nada alquilado, nada gestionado.
+| Existe hoy | Planificado |
+|---|---|
+| El bucle hace-y-duerme y el plano determinista de $0 (heartbeat, watchlist, reflejos, monitor, digest) | Un pipeline offline que resume el historial y conserva lo que importa |
+| Memoria por capas: hechos tipados, caché de trabajo, recuperación semántica, recall FTS5 sobre episodios pasados | Política de energía por contexto (hoy los observadores solo leen cifras de energía y recursos; nada cambia el perfil de energía de la máquina) |
+| Seguridad: allowlist deny-by-default, cuarentena para el código auto-escrito, tareas firmadas con Ed25519, aprobaciones, log append-only | Una cola para el trabajo no vital, para no quemar la máquina con él |
+| Proveedores de modelos intercambiables (varios alojados, uno local) y adaptadores de harness (`opencode`, `claude`, `codex`) | Desafíos de acceso: un agente externo que pide una carpeta restringida es interrogado, no permitido ni negado en silencio |
+| Capability packs: `api`, `bench`, `calendar`, `cv`, `research`, `telegram`, `tui`, `voice`, `observe`, `ledger` | Entrenamiento y destilación de modelos propios de Lhassa |
+| Historial: un registrador de runs append-only (`lhassa/record`, `lhassa/harness/recorder.py`) y el libro mayor de auditoría de agentes (`lhassa-ledger`) | Varias máquinas que reportan a un servidor central |
+| Revisión previa determinista: `lhassa review`, hooks de git y un hook de Claude Code | Una jerarquía de organizaciones (roles dentro de ellas; los miembros pueden ser tareas, agentes o aplicaciones) |
+| Observadores de solo lectura (`lhassa-observe`: sistema, Sway, shell, archivos), apagados hasta que los configuras | |
+| Un widget de barra de estado para Waybar | |
+| Mantenimiento de la cola de aprobaciones: las autopropuestas sin respuesta caducan por antigüedad o por tope, sin contar como decisión | |
+| Un banco medido de modelos locales pequeños sobre la suite de tareas ([doc/small-models.md](doc/small-models.md)) | |
+| El pack `research`, con un protocolo de adopción que exige dos aprobaciones | |
+
+**Congelado, no borrado:** voz, la interfaz de terminal, calendario y cv no
+reciben inversión nueva. Siguen en el árbol, con tests y correcciones de
+errores. Telegram se queda como está.
+
+## Qué es y qué no es
+
+El código es público (este repo, AGPL-3.0) porque es la implementación de
+referencia del diseño de arriba y la fuente de evidencia de su investigación.
+No se ofrece como producto hospedado ni como servicio para otras personas; si
+corres tu propia instancia, obtienes exactamente lo mismo que tiene el autor,
+nada alquilado, nada gestionado.
 
 A propósito, **no** es varias cosas:
 
-- **no es un chatbot hospedado**: vive en disco, no en la nube de otro;
-- **no es magia lista-para-usar**: necesita su propio cerebro (una llave de
-  API, o un modelo 100% local; nada se alquila desde este proyecto, porque no
-  hay un servicio detrás);
-- **no es un framework para construir encima**: es un cerebro completo y
+- **no es un asistente personal**: su trabajo es observar, registrar, revisar y
+  gobernar, y ayudarte a decidir; la conversación es una puerta entre varias;
+- **no es un servicio hospedado**: vive en tu disco, no en la nube de otro;
+- **no es magia lista-para-usar**: necesita un modelo con el que pensar (una
+  llave de API, o un modelo 100% local); nada se alquila desde este proyecto,
+  porque no hay un servicio detrás;
+- **no es un framework para construir encima**: es un runtime completo y
   opinionado, no un kit de piezas.
 
-Si "soberano, ambiente y $0 por defecto" es un trato que te interesa, el
-código está aquí para leerlo, correrlo o bifurcarlo. Si quieres un asistente
-hospedado que solo abres y usas, esto no es eso, y está bien.
+Si "local, auditable y $0 por defecto" es un trato que te interesa, el código
+está aquí para leerlo, correrlo o bifurcarlo.
 
 ## Por qué Lhassa
 
 | | |
 |---|---|
-| **Un día rutinario cuesta $0** | El heartbeat late ~720 veces al día; un plano determinista (watchlist, reflejos, acciones, monitor, digest, routing del org) responde casi todo sin tocar un modelo. Del ledger real del autor. 4 de julio de 2026: ~720 despertares, **5** thinks medidos, **$0.0031**. |
-| **Suscripciones antes que APIs** | Cuando sí piensa, recorre tus suscripciones CLI ya pagadas (`claude` / `codex` / `opencode`) antes de gastar un centavo de API medida. Un router de presupuesto, un freno suave al 80% y un kill-switch cuidan lo que quede. |
-| **Se forja sus propias manos** | La repetición se detecta con SQL a $0 sobre su log de episodios; el cerebro escribe la herramienta (y su test) que reemplaza el gasto repetido. El código auto-escrito corre **solo en cuarentena** hasta pasar las cuatro puertas y que tú apruebes su graduación. Las herramientas que dejan de ganarse su lugar se retiran. |
-| **Soberano por construcción** | Allowlist de acciones deny-by-default, tareas firmadas con Ed25519, confianza que solo degrada, aprobaciones human-in-the-loop con una perilla de autonomía que se *gana*, y un log de episodios append-only: cada decisión que tomó, auditable. |
-| **Sin lock-in, nunca** | Dos ejes de intercambio; un `ModelProvider` para pensar, un `HarnessAdapter` para actuar; detrás de registries; cada capacidad entra como plugin sin editar el core. Cambia el modelo, conserva el cerebro. |
-| **De un cerebro a una org** | El mismo core escala a una jerarquía de cerebros: departamentos, cadenas de mando, un rol monitor que escucha siempre a $0, routing determinista y rastro de auditoría completo en cada delegación. |
-| **Recuerda, por capas** | Hechos tipados con manejo de contradicciones, un caché de trabajo, recuperación semántica y recall FTS5 sobre sus propios episodios; pregúntale algo y su respuesta llega ya informada por su experiencia. |
-
-## Un día en su vida
-
-Cómo se ve "ambiente a $0" en la práctica, tick a tick:
-
-```
-07:58  heartbeat; watchlist en silencio, nada pendiente. $0.
-08:00  el check-in matutino llega a Telegram, en la voz de Lhassa,
-       construido determinísticamente del estado ya en disco. $0.
-10:14  le preguntas algo; el recall FTS5 trae dos episodios pasados al
-       contexto antes del think; una llamada al CLI de suscripción, $0 medido.
-11:03  un repo vigilado recibe un commit → el reflejo repo_changed lo
-       sincroniza. Sin juicio. $0.
-13:40  el monitor (su oído siempre encendido) ve un episodio de fallo
-       nuevo y lo nombra en una alerta de Telegram; qué falló, no
-       cuántos llevas. $0.
-14:03  mantenimiento diario: la memoria se destila, se escanea la
-       repetición, las skills sin uso se curan (nunca se borran;
-       se archivan, con respaldo). $0.
-19:04  el detector de repetición propone: "Hacer 'responder' automático;
-       repetido ×41, $0.26 gastados en eso." Tu decisión, un tap.
-21:00  el check-in de la noche. La rueda giró todo el día; el ledger
-       apenas se movió.
-```
+| **Un día rutinario cuesta $0** | El heartbeat late ~720 veces al día; un plano determinista (watchlist, reflejos, acciones, monitor, digest, routing del org) responde casi todo sin tocar un modelo. Del ledger real del autor, 4 de julio de 2026: ~720 despertares, **5** thinks medidos, **$0.0031**. |
+| **Un historial que se puede auditar** | Los runs de los harness los guarda un registrador JSONL append-only y resistente a caídas (metadatos por defecto, `0600`), y un libro mayor de auditoría guarda lo que cada agente gastó y tocó. Una política de no guardar retiene las rutas sensibles y falla cerrada. |
+| **Revisión antes de que salga** | `lhassa review` revisa mensajes de commit, autoría, líneas añadidas y texto contra reglas fijas (atribución de IA, secretos, em dashes, nombres configurados). Sin modelo, misma entrada y mismos hallazgos, milisegundos. Corre desde hooks de git y un hook de Claude Code. |
+| **Observa, en solo lectura** | Los observadores registran uso de recursos, foco de Sway, comandos de shell y eventos de archivos en el historial. Nada actúa sobre el sistema, nada toca la red, y nada corre hasta que lo enciendes. |
+| **Gobernado por construcción** | Allowlist de acciones deny-by-default, tareas firmadas con Ed25519, confianza que solo degrada, aprobaciones human-in-the-loop con una perilla de autonomía que se *gana*, y un log de episodios append-only: cada decisión que tomó, auditable. |
+| **Modelos pequeños, medidos** | Una suite de tareas (clasificar, resumir, enrutar, política, extraer) con verificadores objetivos y una medición reproducible de modelos locales pequeños contra ella. Los resultados, incluido dónde fallan, están en [doc/small-models.md](doc/small-models.md). |
+| **Sin lock-in** | Dos ejes de intercambio (un `ModelProvider` para pensar, un `HarnessAdapter` para actuar) detrás de registries; cada capacidad entra como plugin sin editar el core. Cambia el modelo, conserva el registro. |
+| **Recuerda, por capas** | Hechos tipados con manejo de contradicciones, un caché de trabajo, recuperación semántica y recall FTS5 sobre sus propios episodios. |
+| **Investigación con protocolo** | El pack `research` guarda la evidencia en custodia y solo convierte un hallazgo en cambio de producto con dos aprobaciones, una puerta y un rollback registrado. |
 
 ## Se forja sus propias manos
 
@@ -123,7 +124,7 @@ llamada re-verificada contra el mismo allowlist.
 
 ## Inicio rápido
 
-Hablando con Lhassa en unos dos minutos, sin systemd, sin Docker:
+Lhassa corriendo en unos dos minutos, sin systemd, sin Docker:
 
 ```bash
 git clone https://github.com/Sadriica/Lhassa.git
@@ -229,7 +230,7 @@ detalles y la auditoría de portabilidad viven en
 
 ## Superficies
 
-**CLI (`lhassa`)**: chat con el loop de herramientas (tema Lhasa: dorado / rojo /
+**CLI (`lhassa`)**: `lhassa review` (revisión previa sin modelo), `lhassa observe` (los observadores de solo lectura), chat con el loop de herramientas (tema Lhasa: dorado / rojo /
 blanco / verde), `lhassa code "<tarea>"` para tareas agénticas vía CLI local en
 suscripción, y subcomandos offline contra el cerebro local (`status`, `watch`,
 `report`, `memory`, `knowledge`, `tools`, `approvals`, `org`, `skills`, `flow`,
@@ -257,7 +258,7 @@ de texto completo sobre el log de episodios) y System (Settings). La misma app F
 expone la API REST (`/api/org/*`, `/api/flows`, `/api/episodes/search`,
 `/api/code`, …).
 
-**Voz (opt-in)**: wake-word → Deepgram → cerebro → Cartesia (pipecat). Apagada
+**Voz (opt-in, congelada)**: sin inversión nueva, se mantiene con tests. Wake-word → Deepgram → cerebro → Cartesia (pipecat). Apagada
 por defecto; los servicios siempre-encendidos corren solo-API (sin audio).
 
 ---
@@ -272,16 +273,16 @@ El contrato está en [`packages/README.md`](packages/README.md).
 
 | Pack | Agrega | Tests |
 |---|---|---|
-| `lhassa-api` | servidor FastAPI REST/WebSocket, `lhassa serve`, el host del dashboard | 140 |
-| `lhassa-bench` | fixtures y runner de LhassaBench, `lhassa bench` | 14 |
-| `lhassa-calendar` | feeds ICS, el reconcile del calendario maestro, `lhassa calendar`, `calendar_sync` | 177 |
+| `lhassa-api` | servidor FastAPI REST/WebSocket, `lhassa serve`, el host del dashboard | 141 |
+| `lhassa-bench` | fixtures y runner de LhassaBench, la suite de tareas de modelos pequeños, `lhassa bench` | 128 |
+| `lhassa-calendar` | feeds ICS, el reconcile del calendario maestro, `lhassa calendar`, `calendar_sync` (congelado) | 177 |
 | `lhassa-observe` | observadores de solo lectura (sistema, sway, shell, archivos) que escriben al historial, `lhassa observe` | 62 |
-| `lhassa-ledger` | libro mayor de auditoría de agentes, independiente y solo stdlib: CLI `ledger`, política de no guardar, adaptadores de Claude Code y Hermes | 93 |
-| `lhassa-cv` | el work-flow del CV, `/cv`, el panel Postulaciones, `lhassa seed apply cv` | 65 |
-| `lhassa-research` | intake `/idea`, custodia de evidencia, borradores de notas, `lhassa research` | 35 |
+| `lhassa-ledger` | libro mayor de auditoría de agentes, independiente y solo stdlib: CLI `ledger`, política de no guardar, adaptadores de Claude Code y Hermes | 94 |
+| `lhassa-cv` | el work-flow del CV, `/cv`, el panel Postulaciones, `lhassa seed apply cv` (congelado) | 65 |
+| `lhassa-research` | intake `/idea`, custodia de evidencia, borradores de notas, `lhassa research` (activo de nuevo) | 35 |
 | `lhassa-telegram` | cliente de la Bot API, el poller (`python -m lhassa.telegram.poller`), el canal de notificación | 40 |
-| `lhassa-tui` | el dashboard Textual, `lhassa tui` (módulo `lhassa.tui`) | 40 |
-| `lhassa-voice` | el pipeline wake-word/STT/TTS; dependencias pesadas tras su extra `runtime` | 9 |
+| `lhassa-tui` | el dashboard Textual, `lhassa tui` (módulo `lhassa.tui`; congelado) | 40 |
+| `lhassa-voice` | el pipeline wake-word/STT/TTS; dependencias pesadas tras su extra `runtime` (congelado) | 9 |
 
 ```bash
 uv sync --all-packages                   # core + todos los packs
@@ -323,10 +324,11 @@ hace fallar cualquier import que cruce capas. El mapa completo:
 
 ## Estado y honestidad
 
-Lhassa es un proyecto joven con un primer usuario exigente: su autor. Todo lo
-descrito arriba corre hoy y está cubierto por ~2,850 tests; lo que aún no corre
-no está en esta página. Vive en una laptop y está construida para mudarse a un
-VPS pequeño sin cirugía.
+Lhassa es un proyecto joven con un primer usuario exigente: su autor. Lo que la
+tabla del inicio lista como existente corre hoy y está cubierto por unos 3,400
+tests; lo que lista como planificado no está construido y no se promete para
+ninguna fecha. Vive en una laptop y está construida para mudarse a un VPS
+pequeño sin cirugía.
 
 ## Licencia
 

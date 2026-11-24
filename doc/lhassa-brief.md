@@ -18,6 +18,12 @@
 > posicionamiento: Lhassa es infraestructura propia del dueño, no un asistente
 > ofrecido a terceros. La fuente de verdad de lo construido es `doc/decisions.md`;
 > el plan vigente es `doc/roadmap.md`.
+>
+> **Nota de reposicionamiento (2026-11-24).** El encabezado de arriba (el "JARVIS",
+> "construye el cerebro, alquila el cuerpo") describe el diseño original, no el
+> posicionamiento actual: Lhassa es hoy un runtime personal de gobierno a nivel de
+> sistema (observa, registra, revisa y gobierna agentes, archivos y máquina). Ver la
+> entrada del 2026-11-24 de `doc/decisions.md` y el `README.md`.
 
 ---
 

@@ -1,5 +1,80 @@
 # Lhassa; decisions log
 
+## 2026-11-24. Product: from personal assistant to a personal governance runtime
+
+Lhassa is repositioned. It stops presenting itself as a personal assistant (the
+"brain" you talk to; "build the brain, rent the body") and becomes a **personal,
+system-level governance runtime**: it observes, records, reviews and governs
+the agents, files and machine it runs on; it helps decide and act on what it
+sees; it does most of that with small local models that it keeps measuring and
+improving; and it is a continuous research project. Personal first, a Witara
+product later, with no dates and no commercial plan attached.
+
+**Context.** The 2026-08-30 entry ("infrastructure and evidence, not a personal
+assistant for others") already moved Lhassa away from competing in the
+assistant space and froze Phase 7. It left open what Lhassa is *for*. The
+November review of the direction chose governance of agents and of the
+machine itself, with assistant capabilities kept on top rather than as the
+point. This entry supersedes the
+08-30 framing wherever they conflict (the "personal infrastructure and evidence
+source" wording and the Phase 7 freeze, see below); the rest of 08-30 stands.
+
+**What the new framing means, and what already exists.** Each item below is
+built and tested in this repository today:
+
+- the do-and-sleep loop and the deterministic $0 plane, memory, and the
+  security model (deny-by-default allowlist, quarantine, signed tasks,
+  approvals, append-only log);
+- swappable model providers (one of them local) and harness adapters
+  (`opencode`, `claude`, `codex`);
+- history: the append-only run recorder (`lhassa/record`,
+  `lhassa/harness/recorder.py`) and the agent audit ledger (`lhassa-ledger`),
+  with a fail-closed never-keep policy;
+- review before it leaves: `lhassa review`, deterministic, with git hooks and a
+  Claude Code hook (they warn and record; strict mode is opt-in);
+- read-only observers (`lhassa-observe`: system, Sway, shell, files), off until
+  configured;
+- a Waybar status-bar widget, and approval-queue expiry and maintenance;
+- a measured benchmark of small local models on a task suite
+  (`doc/small-models.md`), and the `research` pack with its two-approval
+  adoption protocol.
+
+**Planned, not built:** an offline pipeline that summarises the history; power
+policy by context (today the observers only read power and resource figures and
+nothing changes the machine's profile); a queue for non-vital work; access
+challenges for external agents asking for restricted folders; training and
+distillation of Lhassa's own models; several machines reporting to one central
+server; and a hierarchy of organisations (roles inside them, with tasks, agents
+or applications as members).
+
+**Consequences.**
+
+- Public positioning changes: README, the site and the docs say "runtime",
+  "observe, record, review, govern", and label what exists and what is planned.
+  "Personal assistant", "JARVIS" and "build the brain, rent the body" are
+  retired from the front door. `doc/lhassa-brief.md` keeps its original text
+  as design history and now carries a note saying so.
+- Priorities, in order: history, review, small models; the Waybar widget is the
+  first visible surface.
+- Policies are meant to be administration, not only cost caps: observe and warn
+  always, enforce depending on the policy, written by the owner and, later,
+  proposed by Lhassa from what it observes (the proposing part is planned).
+- **Phase 7 (the organisation layer) stays maintained but is no longer simply
+  frozen as a dead end:** the 08-30 freeze is superseded in part. It returns to
+  scope under the new meaning (understanding that organisations and roles
+  exist), as planned work, once the history contract is stable.
+- The never-keep policy (already in the recorder and the observers) fails
+  closed for key directories, `.env` files and password stores.
+- No hardware or machine detail belongs in public positioning copy.
+
+**Frozen for now:** voice, the terminal UI, calendar and cv: no new
+investment, not deleted, still tested and fixed. Telegram stays as it is.
+
+**Reactivated:** the `research` pack, which was frozen with them and revived
+the same day. Open search is allowed inside it; nothing is published without
+the owner's approval, and a finding only becomes a product change through the
+adoption protocol.
+
 ## 2026-11-24. The utility tribunal is redesigned after the owner rejected all of it
 
 The first months of the tribunal parked 37 `retire_capability` proposals, the
@@ -63,6 +138,9 @@ deprecated alias that hands the process to the pack by module name
 rewrites it. Delete the alias after that.
 
 ## 2026-08-30. Strategy: infrastructure and evidence, not a personal assistant for others
+
+> Superseded in part by 2026-11-24 (product: from personal assistant to a personal
+> governance runtime): the positioning and the Phase 7 freeze. The rest stands.
 
 Lhassa is no longer positioned as a personal assistant for other people.
 OpenClaw (~345k stars) and Hermes (~140k) already own that space at a scale

@@ -4,7 +4,7 @@
 
 <h1 align="center">Lhassa</h1>
 
-<p align="center"><b>Build the brain, rent the body.</b></p>
+<p align="center"><b>A personal runtime that watches, records and governs what runs on your machine.</b></p>
 
 <p align="center">A <a href="https://witara.site">Witara</a> project; calm software, council not control.</p>
 
@@ -22,83 +22,86 @@
 
 ---
 
-Lhassa is a persistent personal AI **brain**: an identity that lives awake all
-day for $0, orchestrates rented models and tools, earns its autonomy through
-verified trust, and grows from one brain into an organization.
+Lhassa is a **system-level governance runtime**. It observes, records, reviews
+and governs the agents, files and machine it runs on; it helps you decide and
+act on what it sees; and it does that mostly with small local models that it
+keeps measuring and improving. It is also a continuous research project: every
+technique it adopts is measured first, in the open.
+
+It is personal first: the author runs it on their own machine and it answers to
+an audit log the author controls. It is a [Witara](https://witara.site) project
+and may become a product later; nothing here promises dates or plans.
 
 It is named for Lhasa, the city at the roof of the world: a place pilgrims
-reach slowly, on purpose. The durable thing here is *who Lhassa is*; its
-memory, its judgment, its trust record. Models, harnesses and tools are
-interchangeable muscle, rented by the hour and swapped without surgery. That is
-the whole thesis: **build the brain, rent the body.**
+reach slowly, on purpose. The same temperament shapes the design: **state lives
+on disk, a deterministic $0 plane does almost everything, and a model is called
+only when judgment cannot be avoided.** Models, harnesses and tools are
+interchangeable parts; the record, the policies and the trust history are what
+last.
 
-> This is not a chatbot with cron jobs. It is a **do-and-sleep** organism:
-> state lives on disk, a heartbeat advances it one deterministic tick every two
-> minutes, and thinking (an actual model call) is the exception, not the rule.
+> This is not a chatbot with cron jobs. It is a **do-and-sleep** runtime: a
+> heartbeat advances it one deterministic tick every two minutes, and thinking
+> (an actual model call) is the exception, not the rule.
 
-## What this is
+## What exists and what is planned
 
-Lhassa is the author's own **sovereign brain**: it runs on the author's
-machine, remembers across every session, costs nothing to keep awake, and
-answers to an audit log the author controls. One radical bet drives the whole
-design: **thinking is the exception.** A deterministic, $0 plane handles
-almost everything; a model is touched only when judgment truly can't be
-avoided. Everything else; the sovereignty, the memory, the self-forged tools,
-the org of brains; follows from that.
+Everything in the first column runs today, is in this repository and is covered
+by tests. The second column is planned: not built, not promised for any date.
 
-The code is public (this repo, AGPL-3.0) for two reasons: it is the reference
-implementation of the design above, and it is the evidence source for a
-sibling [Witara](https://witara.site) project that needs a real system with a
-real usage history to account against. It is not offered here as a hosted
-product or a service for other people; if you run your own instance, you get
-exactly what the author gets, nothing rented, nothing managed.
+| Exists today | Planned |
+|---|---|
+| The do-and-sleep loop and the deterministic $0 plane (heartbeat, watchlist, reflexes, monitor, digest) | An offline pipeline that summarises the history and keeps what matters |
+| Layered memory: typed facts, working cache, semantic retrieval, FTS5 recall over past episodes | Power policy by context (today the observers only read power and resource figures; nothing changes the machine's power profile) |
+| Security: deny-by-default allowlist, quarantine for self-written code, Ed25519-signed tasks, approvals, append-only log | A queue for non-vital work, so the machine is not burned on it |
+| Swappable model providers (several hosted, one local) and harness adapters (`opencode`, `claude`, `codex`) | Access challenges: an external agent asking for a restricted folder is questioned, not silently allowed or denied |
+| Capability packs: `api`, `bench`, `calendar`, `cv`, `research`, `telegram`, `tui`, `voice`, `observe`, `ledger` | Training and distillation of Lhassa's own models |
+| History: an append-only run recorder (`lhassa/record`, `lhassa/harness/recorder.py`) and the agent audit ledger (`lhassa-ledger`) | Several machines reporting to one central server |
+| Deterministic pre-flight review: `lhassa review`, git hooks and a Claude Code hook | A hierarchy of organisations (roles inside them; members can be tasks, agents or applications) |
+| Read-only observers (`lhassa-observe`: system, Sway, shell, files), off until you configure them | |
+| A status-bar widget for Waybar | |
+| Approval queue maintenance: unanswered self-proposals expire by age or by cap, without counting as a decision | |
+| A measured benchmark of small local models on the task suite ([doc/small-models.md](doc/small-models.md)) | |
+| The `research` pack, with an adoption protocol that needs two approvals | |
+
+**Frozen, not deleted:** voice, the terminal UI, calendar and cv get no new
+investment. They stay in the tree, tested, and get bug fixes. Telegram stays as
+it is.
+
+## What this is, and is not
+
+The code is public (this repo, AGPL-3.0) because it is the reference
+implementation of the design above and the evidence source for its research. It
+is not offered as a hosted product or a service for other people; if you run
+your own instance, you get exactly what the author gets, nothing rented,
+nothing managed.
 
 It is, on purpose, **not** a few things:
 
-- **not a hosted chatbot**: it lives on disk, not someone else's cloud;
-- **not plug-and-play magic**: it needs your own brain (one API key, or a
-  fully local model; nothing is rented from this project, because there is
-  no service behind it);
-- **not a framework to build on**: it's a complete, opinionated brain, not a
+- **not a personal assistant**: its job is to observe, record, review and
+  govern, and to help you decide; conversation is one door among several;
+- **not a hosted service**: it lives on your disk, not someone else's cloud;
+- **not plug-and-play magic**: it needs a model to think with (one API key, or a
+  fully local model); nothing is rented from this project, because there is no
+  service behind it;
+- **not a framework to build on**: it is a complete, opinionated runtime, not a
   toolkit of parts.
 
-If "sovereign, ambient, and $0 by default" is a trade you find interesting,
-the code is here to read, run and fork. If you want a hosted assistant you
-can just open and chat with, this is not that, and that's fine.
+If "local, auditable, and $0 by default" is a trade you find interesting, the
+code is here to read, run and fork.
 
 ## Why Lhassa
 
 | | |
 |---|---|
-| **A routine day costs $0** | The heartbeat beats ~720 times a day; a deterministic plane (watchlist, reflexes, actions, monitor, digest, org routing) answers almost all of it without touching a model. From the author's real ledger. July 4, 2026: ~720 wake-ups, **5** metered thinks, **$0.0031**. |
-| **Subscriptions before APIs** | When it does think, it walks your already-paid CLI subscriptions (`claude` / `codex` / `opencode`) before spending a metered API cent. A budget router, a soft brake at 80% and a kill-switch guard whatever remains. |
-| **It forges its own hands** | Repetition is detected with $0 SQL over its episode log; the brain writes the tool (and its test) that replaces the repeated spend. Self-written code runs **only in quarantine** until it passes the four gates and you approve its graduation. Tools that stop earning their keep are retired. |
-| **Sovereign by construction** | Deny-by-default action allowlist, Ed25519-signed tasks, trust that only degrades, human-in-the-loop approvals with an autonomy knob that is *earned*, and an append-only episode log: every decision it ever made, auditable. |
-| **No lock-in, ever** | Two swap axes (a `ModelProvider` to think, a `HarnessAdapter` to act) behind registries; every capability drops in as a plugin without editing core. Swap the model, keep the brain. |
-| **From one brain to an org** | The same core scales to a hierarchy of brains: departments, command chains, a monitor role that is always listening for $0, deterministic routing, and a full audit trail on every delegation. |
-| **It remembers, in layers** | Typed facts with contradiction handling, a working cache, semantic retrieval, and FTS5 recall over its own past episodes; ask it something and its answer arrives already informed by its experience. |
-
-## A day in the life
-
-What "ambient at $0" actually looks like, tick by tick:
-
-```
-07:58  heartbeat; watchlist quiet, nothing due. $0.
-08:00  the morning check-in lands on Telegram, in Lhassa's own voice,
-       built deterministically from state already on disk. $0.
-10:14  you ask it something; FTS5 recall pulls two past episodes into
-       context before the think; one subscription CLI call, $0 metered.
-11:03  a repo it watches gets a commit → the repo_changed reflex syncs it.
-       No judgment needed. $0.
-13:40  the monitor (its always-on ear) sees a new failure episode and
-       names it in a Telegram alert; what failed, not just how many. $0.
-14:03  daily maintenance: memory distills, repetition is scanned, stale
-       skills are curated (never deleted; archived, with a backup). $0.
-19:04  the repetition detector proposes: "Make 'responder' automatic;
-       repeated ×41, $0.26 spent on it so far." Your call, one tap.
-21:00  the evening check-in. The wheel turned all day; the ledger
-       barely moved.
-```
+| **A routine day costs $0** | The heartbeat beats ~720 times a day; a deterministic plane (watchlist, reflexes, actions, monitor, digest, org routing) answers almost all of it without touching a model. From the author's real ledger, July 4, 2026: ~720 wake-ups, **5** metered thinks, **$0.0031**. |
+| **History you can audit** | Harness runs are recorded by an append-only, crash-safe JSONL recorder (metadata by default, `0600`), and an agent audit ledger keeps what every agent spent and touched. A never-keep policy withholds sensitive paths and fails closed. |
+| **Review before it leaves** | `lhassa review` checks commit messages, authorship, added lines and text against fixed rules (AI attribution, secrets, em dashes, configured names). No model, same input and same findings, milliseconds. It runs from git hooks and a Claude Code hook. |
+| **It watches, read-only** | Observers record resource use, Sway focus, shell commands and file events into the history. Nothing acts on the system, nothing touches the network, and nothing runs until you switch it on. |
+| **Governed by construction** | Deny-by-default action allowlist, Ed25519-signed tasks, trust that only degrades, human-in-the-loop approvals with an autonomy knob that is *earned*, and an append-only episode log: every decision it made, auditable. |
+| **Small models, measured** | A task suite (classify, summarise, route, policy, extract) with objective verifiers, and a reproducible measurement of small local models against it. Results, including where they fail, are in [doc/small-models.md](doc/small-models.md). |
+| **No lock-in** | Two swap axes (a `ModelProvider` to think, a `HarnessAdapter` to act) behind registries; every capability drops in as a plugin without editing core. Swap the model, keep the record. |
+| **It remembers, in layers** | Typed facts with contradiction handling, a working cache, semantic retrieval, and FTS5 recall over its own past episodes. |
+| **Research with a protocol** | The `research` pack keeps evidence in custody and turns a finding into a product change only through two approvals, a gate and a recorded rollback. |
 
 ## It forges its own hands
 
@@ -125,7 +128,7 @@ against the same allowlist.
 
 ## Quickstart
 
-Talking to Lhassa in about two minutes, no systemd, no Docker:
+Running Lhassa in about two minutes, no systemd, no Docker:
 
 ```bash
 git clone https://github.com/Sadriica/Lhassa.git
@@ -271,7 +274,7 @@ portability audit live in [`doc/deployment.md`](doc/deployment.md) and
 
 ### CLI (`lhassa`)
 
-The default invocation is a **chat** turn through Lhassa's tool-calling loop,
+One door among several is a **chat** turn through Lhassa's tool-calling loop,
 themed in the Lhasa palette (gold / red / white / green, prompt `lhassa ›`):
 
 ```bash
@@ -312,6 +315,8 @@ Subcommands (most are offline against the local brain DB, each supports `--json`
 | `project …` / `task …` | Projects (workspaces) and tasks (standing goals, scheduled actions) |
 | `seed …` | Apply reproducible bootstrap seeds (`cv`, `digest`, `maintenance`, `temple`, `research`, `personal`) |
 | `calendar …` / `artifacts …` / `share …` | Calendar feeds, the artifact registry, cross-instance sharing |
+| `review …` | Deterministic pre-flight review of a commit range, a message or a text file (no model); `--strict` for a non-zero exit |
+| `observe …` | The read-only observers: `run`, `status`, `example-config` (`lhassa-observe` pack) |
 | `bench …` / `research …` / `integrity …` / `utility …` | LhassaBench, the research line, conformance contracts, the utility tribunal |
 
 `lhassa config set llm_provider claude` switches the **chat provider** live;
@@ -357,9 +362,9 @@ it includes `/api/org/*` (topology · brains · route · templates · **relation
 `/api/flows[/{id}[/run]]` (the work-flow editor), `/api/episodes/search` (FTS5
 recall), and `/api/code` (+ `/clis`, `/runs`: the agentic local-CLI door).
 
-### Voice (opt-in)
+### Voice (opt-in, frozen)
 
-Wake-word → Deepgram STT → brain → Cartesia TTS pipeline (pipecat). Off by
+Frozen: no new investment, kept and tested. Wake-word → Deepgram STT → brain → Cartesia TTS pipeline (pipecat). Off by
 default; needs `LHASSA_VOICE_ENABLED=1`, audio devices, and the speech keys. The
 always-on services run **API-only** (no audio).
 
@@ -375,16 +380,16 @@ sections. The contract is in [`packages/README.md`](packages/README.md).
 
 | Pack | Adds | Tests |
 |---|---|---|
-| `lhassa-api` | FastAPI REST/WebSocket server, `lhassa serve`, the dashboard host | 140 |
-| `lhassa-bench` | LhassaBench fixtures and runner, `lhassa bench` | 14 |
-| `lhassa-calendar` | ICS feeds, the master-calendar reconcile, `lhassa calendar`, `calendar_sync` | 177 |
+| `lhassa-api` | FastAPI REST/WebSocket server, `lhassa serve`, the dashboard host | 141 |
+| `lhassa-bench` | LhassaBench fixtures and runner, the small-model task suite, `lhassa bench` | 128 |
+| `lhassa-calendar` | ICS feeds, the master-calendar reconcile, `lhassa calendar`, `calendar_sync` (frozen) | 177 |
 | `lhassa-observe` | read-only observers (system, sway, shell, files) that write to the history, `lhassa observe` | 62 |
-| `lhassa-ledger` | standalone, stdlib-only agent audit ledger: the `ledger` CLI, the never-keep policy, Claude Code and Hermes adapters | 93 |
-| `lhassa-cv` | the CV work-flow, `/cv`, the Postulaciones panel, `lhassa seed apply cv` | 65 |
-| `lhassa-research` | `/idea` intake, evidence custody, note drafts, `lhassa research` | 35 |
+| `lhassa-ledger` | standalone, stdlib-only agent audit ledger: the `ledger` CLI, the never-keep policy, Claude Code and Hermes adapters | 94 |
+| `lhassa-cv` | the CV work-flow, `/cv`, the Postulaciones panel, `lhassa seed apply cv` (frozen) | 65 |
+| `lhassa-research` | `/idea` intake, evidence custody, note drafts, `lhassa research` (active again) | 35 |
 | `lhassa-telegram` | Bot API client, the poller (`python -m lhassa.telegram.poller`), the notify channel | 40 |
-| `lhassa-tui` | the Textual dashboard, `lhassa tui` (module `lhassa.tui`) | 40 |
-| `lhassa-voice` | the wake-word/STT/TTS pipeline; heavy deps behind its `runtime` extra | 9 |
+| `lhassa-tui` | the Textual dashboard, `lhassa tui` (module `lhassa.tui`; frozen) | 40 |
+| `lhassa-voice` | the wake-word/STT/TTS pipeline; heavy deps behind its `runtime` extra (frozen) | 9 |
 
 ```bash
 uv sync --all-packages                   # core + every pack
@@ -436,7 +441,7 @@ Brain state lives in `~/.lhassa/` (`brain.db`, `chica.db`, `llm_gateway.db`,
 `backups/`, Ed25519 keys, `settings.env`, `org.json`, `relationships.json`,
 `flows.json`, `skills/`, `plugins/`, `tools/`, logs). The codebase is layered; infra → spine →
 interfaces → adapters → shells; and the layering is enforced by an
-architecture-guard test. For the layer map, the data dir, the phase history (0–7; Phase 7, the org layer, is maintained but frozen since 2026-08-30),
+architecture-guard test. For the layer map, the data dir, the phase history (0–7; Phase 7, the org layer, is maintained but frozen since 2026-08-30; the organisation hierarchy returns as planned work, see the 2026-11-24 entry in the decisions log),
 and the do-and-sleep / provider-harness / org-tree diagrams, read
 [`doc/architecture.md`](doc/architecture.md). For the full spec read
 [`doc/lhassa-brief.md`](doc/lhassa-brief.md); the running decisions log is
@@ -451,6 +456,11 @@ and the do-and-sleep / provider-harness / org-tree diagrams, read
 | [doc/security.md](doc/security.md) | The sovereignty model: allowlist, signed tasks, quarantine, gates |
 | [doc/telegram.md](doc/telegram.md) | The operative day over Telegram; commands, digest, /cv |
 | [doc/architecture.md](doc/architecture.md) | Current high-level overview (layers, data dir, phases, diagrams) |
+| [doc/review.md](doc/review.md) | `lhassa review`: rules, hooks, configuration |
+| [doc/observe.md](doc/observe.md) | The read-only observers and the never-keep policy |
+| [doc/waybar.md](doc/waybar.md) | The status-bar widget |
+| [doc/small-models.md](doc/small-models.md) | Small local models, measured on the task suite |
+| [doc/research.md](doc/research.md) | The research line and the adoption protocol |
 | [doc/cli.md](doc/cli.md) | CLI reference; every `lhassa` subcommand, flags and examples |
 | [doc/architecture-layers.md](doc/architecture-layers.md) | The modularity guard; layers + forbidden import directions |
 | [doc/lhassa-brief.md](doc/lhassa-brief.md) | The implementation spec (Spanish) |
@@ -479,10 +489,10 @@ PRs via [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 ## Status & honesty
 
-Lhassa is a young project with one demanding first user: its author. Everything
-described above runs today and is covered by ~2,850 tests; what doesn't run yet
-is not on this page. It lives on a laptop and is built to move to a small VPS
-without surgery.
+Lhassa is a young project with one demanding first user: its author. What the
+table near the top lists as existing runs today and is covered by about 3,400
+tests; what is listed as planned is not built and is not promised for any date.
+It lives on a laptop and is built to move to a small VPS without surgery.
 
 ## License
 
