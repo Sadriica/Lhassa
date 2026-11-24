@@ -471,3 +471,37 @@ def test_gh_binary_falls_back_to_the_local_bin(monkeypatch, tmp_path):
     (fake_home / ".local" / "bin" / "gh").write_text("#!/bin/sh\n")
     monkeypatch.setattr(wc.Path, "home", classmethod(lambda cls: fake_home))
     assert wc.gh_binary() == str(fake_home / ".local" / "bin" / "gh")
+
+
+# ── power advisor proposal (opt-in; read only) ───────────────────────────────
+
+def _suggestion_file(tmp_path, **over):
+    raw = {"v": 1, "suggested": "saver", "current": "balanced", "reasons": ["battery 24% off AC"],
+           "since": NOW - 100, "updated": NOW - 10}
+    raw.update(over)
+    p = tmp_path / "power-suggestion.json"
+    p.write_text(json.dumps(raw))
+    return p
+
+
+def test_power_suggestion_reads_a_fresh_file(tmp_path):
+    got = wc.power_suggestion(_suggestion_file(tmp_path), now=NOW)
+    assert got == {"suggested": "saver", "current": "balanced", "reasons": ["battery 24% off AC"], "since": NOW - 100}
+
+
+def test_power_suggestion_is_none_when_absent_old_or_broken(tmp_path):
+    assert wc.power_suggestion(tmp_path / "missing.json", now=NOW) is None
+    assert wc.power_suggestion(_suggestion_file(tmp_path, updated=NOW - 301), now=NOW) is None
+    assert wc.power_suggestion(_suggestion_file(tmp_path, suggested="turbo"), now=NOW) is None
+    assert wc.power_suggestion(_suggestion_file(tmp_path, v=2), now=NOW) is None
+    assert wc.power_suggestion(_suggestion_file(tmp_path, updated="x"), now=NOW) is None
+    bad = tmp_path / "bad.json"
+    bad.write_text("{not json")
+    assert wc.power_suggestion(bad, now=NOW) is None
+    bad.write_text("[1]")
+    assert wc.power_suggestion(bad, now=NOW) is None
+
+
+def test_suggestion_path_follows_runtime_dir():
+    assert wc.suggestion_path({"XDG_RUNTIME_DIR": "/run/user/1"}) == Path("/run/user/1/lhassa/power-suggestion.json")
+    assert wc.suggestion_path({}) is None

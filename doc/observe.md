@@ -9,6 +9,7 @@ system  /proc, /sys        -> resource_sample   every 30 s
 sway    $SWAYSOCK (IPC)    -> window_focus, workspace_focus
 shell   bash/zsh hook      -> shell_cmd
 files   inotify (ctypes)   -> file_event        only folders you declare
+power   advisor (opt-in)   -> policy_decision, owner_power_change   proposes only
 ```
 
 Every event goes through one door, `ObserveWriter`, which applies the never-keep
@@ -126,6 +127,74 @@ lhassa observe status
 
 For the sway observer the user manager needs `SWAYSOCK`
 (`systemctl --user import-environment SWAYSOCK` from your sway config).
+
+## The power advisor (proposes, never acts)
+
+An opt-in observer that watches what you are doing and works out which power
+profile (`saver`, `balanced`, `performance`) it *would* propose, and why. It never
+changes the profile: it runs no process, calls no action and writes nothing under
+`/etc` (a test enforces this). Your own changes are your decisions; they are
+recorded as feedback so that after a trial period a report says where the proposals
+were right.
+
+Switch it on in `observe.json` (it is off unless `enabled` is true, and it is not an
+entry of the top-level `enabled` list), or pass `--power-advisor` to
+`lhassa observe run`:
+
+```json
+{ "power_advisor": { "enabled": true, "tick": 30, "categories": { "ide": ["my-editor"] } } }
+```
+
+It reuses the readings the `system` and `sway` observers already take when those
+run, and uses a small sampler of its own otherwise. Without sway the focused-app
+category is `unknown`.
+
+**Inputs** (numbers and a category only): AC or battery and battery percent, the
+CPU package temperature, CPU load smoothed over two minutes, the category of the
+focused app (from its app id or window class, never its title), and idle time.
+Categories: `terminal`, `ide`, `browser`, `video`, `game`, `other`, `unknown`. The
+default table can be extended per category in `power_advisor.categories`.
+
+**Rules**, in priority order (thresholds are settings, defaults shown):
+
+| Proposal | When | Hysteresis |
+| --- | --- | --- |
+| `saver` | package temperature at or above 90 C for 60 s ("thermal relief") | none |
+| `saver` | battery below 15 % and not on AC | none |
+| `saver` | battery below 30 % and not on AC | 10 min |
+| `saver` | idle 10 min: smoothed CPU under 10 % and, with sway, no focus change | 10 min |
+| `performance` | smoothed CPU above 70 % over 2 min, on AC (or no battery info), package under 85 C, focused app is `ide`, `terminal` or `game` | 10 min |
+| `balanced` | anything else | 10 min |
+
+Hysteresis: a proposal that differs from the current one is adopted only after it
+has held, unbroken, for ten minutes; the thermal and critical-battery cases are
+adopted at once. The first proposal after start is adopted at once. The reasons are
+short strings built from numbers (`battery 24% off AC`, `idle 11 min`,
+`sustained load 81% for 2 min on AC in ide`), never a title or path.
+
+**Events** (log: `<records_dir>/<instance>/observe/power/<YYYY-MM-DD>.jsonl`, `0600`,
+every string through never-keep):
+
+| `t` | Fields |
+| --- | --- |
+| `policy_decision` | `type: "power_suggestion"`, `suggested`, `previous`, `current`, `reasons[]`, `inputs` (`cpu_pct`, `temp_c`, `bat_pct`, `ac`, `app_category`, `idle_s`) |
+| `owner_power_change` | `previous`, `new`, `suggestion_at_that_time`, `agreed`, `seconds_since_suggestion`, `reasons[]` |
+| `power_heartbeat` | `suggested`, `current`, every 10 min (bounds the time accounting) |
+| `power_advisor` | `state: "start"` or `"stop"` |
+
+Your profile is read every tick from the `# mode:` line of
+`/etc/tlp.d/99-power-mode.conf` (no root). The first reading is a baseline; a later
+different one is an `owner_power_change`, `agreed` when it equals the proposal you
+could see at that moment. The status bar reads
+`$XDG_RUNTIME_DIR/lhassa/power-suggestion.json` (see `doc/waybar.md`).
+
+**Report.** `lhassa observe power report [--days 7] [--window-min 10] [--json]`
+reads those logs and prints the time spent under each proposal and each of your
+profiles, the share of time your profile matched the proposal, the number of your
+changes, the percentage that agreed (and how many within `--window-min` of the
+proposal appearing), a proposed-versus-chosen matrix, and the most frequent reasons
+behind the disagreements. Time across an advisor restart or a gap over 25 minutes is
+not counted. It is read only.
 
 ## Events
 

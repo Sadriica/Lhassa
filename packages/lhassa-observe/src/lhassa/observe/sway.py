@@ -168,8 +168,10 @@ class SwayObserver:
         backoff: tuple[float, float] = (1.0, 60.0),
         rediscover: float = 0.0,
         on_state: Callable[[str, str], None] = lambda state, note: None,
+        on_event: Callable[[str, dict], None] = lambda kind, fields: None,
     ) -> None:
         self.writer = writer
+        self._on_event = on_event
         self.state = SwayState(titles=titles)
         # An explicit socket_path pins the socket (tests, ``--socket``); otherwise the
         # socket is found with discover_socket() at every (re)connection. With
@@ -206,6 +208,10 @@ class SwayObserver:
                     hit = self.state.handle(mtype, payload)
                     if hit:
                         self.writer.emit(hit[0], hit[1])
+                        try:
+                            self._on_event(hit[0], hit[1])  # a listener sees the same event
+                        except Exception:
+                            pass
                 try:
                     pending, buf = _recv_frames(sock, buf)
                 except socket.timeout:
