@@ -13,11 +13,11 @@ come from the JSONL files in `doc/small-models-results/`) or **INFERENCE**
 
 | Item | Value |
 | --- | --- |
-| CPU | Intel Core Ultra 5 125H (Meteor Lake), 14 cores / 14 threads |
-| iGPU | Intel Arc Graphics (MTL), shared memory, Mesa Vulkan |
-| NPU | Intel AI Boost (`/dev/accel/accel0`, `intel_vpu`) |
+| CPU | a recent Intel laptop CPU, 14 hardware threads |
+| iGPU | the CPU's integrated GPU, shared memory, Mesa Vulkan |
+| NPU | the CPU's integrated NPU (kernel driver `intel_vpu`) |
 | RAM | 30 GiB (heavily used by other work during the runs) |
-| OS / kernel | Arch Linux, 7.2.15-arch1-1 |
+| OS / kernel | a rolling-release Linux distribution, current kernel |
 | Power | on battery for part of the runs, `power-mode` = performance |
 
 The machine was **not idle and not cool**. Other agents ran test suites while
@@ -53,11 +53,11 @@ Runtimes considered:
 - **Ollama** (system service is 0.17.5, too old: `ollama pull qwen3.5:4b`,
   `gemma4`, `lfm3` return HTTP 412). We ran Ollama 0.40.17 from a user-level
   tarball on port 11435 sharing `~/.ollama/models`, with `OLLAMA_IGPU_ENABLE=1`
-  to use the Arc iGPU over Vulkan (it ignores integrated GPUs by default).
+  to use the integrated GPU over Vulkan (it ignores integrated GPUs by default).
 - **llama.cpp** b12651 prebuilt (CPU and Vulkan builds). Same GGUF files as
   Ollama, read from its blob store. SYCL was not tried: it needs the oneAPI
   runtime, which is not installed. The community SYCL thread reports SYCL wins
-  on decode and loses badly on prefill versus Vulkan on an Xe3 iGPU
+  on decode and loses badly on prefill versus Vulkan on an integrated GPU
   (https://github.com/ggml-org/llama.cpp/discussions/23313, 2026-06-01).
 - **OpenVINO GenAI** 2026.4.0 (CPU measured; NPU experiment below; iGPU not
   possible, see below). NPU guide:
@@ -126,7 +126,7 @@ max 5 minutes) before each model.
 Percentages are pass rate on the 12 cases of each task. "all" is over all
 cases run for that row.
 
-### Ollama 0.40.17 on the Arc iGPU (Vulkan), quality and speed
+### Ollama 0.40.17 on the integrated GPU (Vulkan), quality and speed
 
 | model | classify | extract | policy | route | summarize | all | label lenient | TTFT p50 s | decode tok/s p50 | pkg temp C p50 | load1 p50 | n |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
