@@ -373,6 +373,42 @@ def power_mode(conf: str = "/etc/tlp.d/99-power-mode.conf") -> str:
     return {"ahorro": "saver", "equilibrado": "balanced", "rendimiento": "performance"}.get(mode, mode)
 
 
+SUGGESTION_MAX_AGE_S = 300.0
+_PROFILES = ("saver", "balanced", "performance")
+
+
+def suggestion_path(env: "dict | None" = None) -> "Path | None":
+    """Where the power advisor (``lhassa observe``, opt-in) leaves its proposal."""
+    base = (os.environ if env is None else env).get("XDG_RUNTIME_DIR", "")
+    return Path(base) / "lhassa" / "power-suggestion.json" if base else None
+
+
+def power_suggestion(path: "Path | None" = None, now: "float | None" = None) -> "dict | None":
+    """The advisor's proposal as ``{suggested, current, reasons, since}``, or ``None``.
+
+    Read only. A missing, unreadable, malformed, unknown-version or old (over five
+    minutes) file is ``None``: a dead advisor must not leave a stale hint on the bar.
+    """
+    path = path or suggestion_path()
+    if path is None:
+        return None
+    try:
+        with open(path, encoding="utf-8") as fh:
+            raw = json.load(fh)
+        if not isinstance(raw, dict) or raw.get("v") != 1 or raw.get("suggested") not in _PROFILES:
+            return None
+        updated = float(raw["updated"])
+        if (time.time() if now is None else now) - updated > SUGGESTION_MAX_AGE_S:
+            return None
+        reasons = [str(r)[:80] for r in raw.get("reasons") or [] if isinstance(r, str)][:3]
+        current = raw.get("current") if raw.get("current") in _PROFILES else ""
+        since = raw.get("since")
+        return {"suggested": raw["suggested"], "current": current, "reasons": reasons,
+                "since": float(since) if isinstance(since, (int, float)) else None}
+    except (OSError, ValueError, TypeError, KeyError):
+        return None
+
+
 def package_temp(root: str = "/sys/class/hwmon") -> "float | None":
     """CPU package temperature in Celsius (the ``coretemp`` hwmon), or ``None``."""
     try:

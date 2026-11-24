@@ -299,6 +299,12 @@ def test_the_relevant_key_ignores_noise_but_not_substance():
     assert with_(system__temp_level="warn") != key
     assert with_(system__power_mode="balanced") != key
     assert with_(attention={"count": 1, "items": [{"kind": "ci"}]}) != key
+    # The advisor's proposal moves the key when the profile changes, not when its numbers do.
+    sug = {"suggested": "saver", "current": "balanced", "reasons": ["battery 24% off AC"], "since": 1.0}
+    with_sug = with_(system__suggestion=sug)
+    assert with_sug != key
+    assert with_(system__suggestion={**sug, "reasons": ["battery 23% off AC"], "since": 9.0}) == with_sug
+    assert with_(system__suggestion={**sug, "suggested": "balanced"}) != with_sug
     assert with_(agents={"window_s": 300, "total": 1, "hosts": {"orca": 1}, "sessions": []}) != key
 
 

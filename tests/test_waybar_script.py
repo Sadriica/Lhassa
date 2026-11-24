@@ -592,3 +592,24 @@ def test_menu_without_a_brain_still_opens_and_says_so(tmp_path, monkeypatch):
     env = {"LHASSA_WAYBAR_LANG": "en"}
     assert wb.menu(str(tmp_path / "none.json"), env, ask=Wofi(lambda o: o[0]), run=run) == "summary"
     assert "not running" in run.calls[0][-1]
+
+
+def test_system_module_shows_the_advisor_proposal(tmp_path):
+    p = state2()
+    p["system"]["suggestion"] = {"suggested": "saver", "current": "balanced",
+                                 "reasons": ["battery 24% off AC"], "since": NOW - 60}
+    out = mod(tmp_path, "system", p)
+    assert out["text"] == "balanced → saver · 62° · 12% · 80%"
+    assert "suggest: saver (battery 24% off AC)" in out["tooltip"]
+    es = mod(tmp_path, "system", p, env={"LHASSA_WAYBAR_LANG": "es"})
+    assert "sugerido: saver (battery 24% off AC)" in es["tooltip"]
+
+
+def test_system_module_without_or_with_agreeing_proposal_is_unchanged(tmp_path):
+    base = mod(tmp_path, "system", state2())
+    assert "suggest" not in base["tooltip"]
+    p = state2()
+    p["system"]["suggestion"] = {"suggested": "balanced", "reasons": []}
+    assert mod(tmp_path, "system", p)["text"] == base["text"]
+    p["system"]["suggestion"] = "garbage"
+    assert mod(tmp_path, "system", p) == base

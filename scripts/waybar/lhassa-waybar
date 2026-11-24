@@ -88,7 +88,7 @@ TEXTS = {
         "done": "Done", "failed": "Failed",
         "mode_attention": "attention", "mode_agents": "agents", "mode_temp": "temperature",
         "mode_spend": "spend", "counter": "Counter shows: {mode} (scroll to change)",
-        "charging": "charging",
+        "charging": "charging", "suggest": "suggest",
     },
     "es": {
         "no_brain": "sin cerebro",
@@ -130,7 +130,7 @@ TEXTS = {
         "done": "Listo", "failed": "Falló",
         "mode_attention": "atención", "mode_agents": "agentes", "mode_temp": "temperatura",
         "mode_spend": "gasto", "counter": "El contador muestra: {mode} (rueda para cambiar)",
-        "charging": "cargando",
+        "charging": "cargando", "suggest": "sugerido",
     },
 }
 
@@ -269,6 +269,24 @@ def host_lines(data):
     return lines
 
 
+def suggestion_of(sysd):
+    """``(profile, short reason)`` of the advisor's proposal, or ``(None, "")``."""
+    sug = sysd.get("suggestion")
+    if not isinstance(sug, dict) or sug.get("suggested") not in ("saver", "balanced", "performance"):
+        return None, ""
+    reasons = sug.get("reasons")
+    reason = str(reasons[0])[:60] if isinstance(reasons, list) and reasons else ""
+    return sug["suggested"], reason
+
+
+def suggestion_line(sysd, t):
+    """One short line like ``suggest: saver (battery 24% off AC)``; empty without a proposal."""
+    profile, reason = suggestion_of(sysd)
+    if not profile:
+        return ""
+    return "%s: %s%s" % (t.get("suggest", "suggest"), profile, " (%s)" % reason if reason else "")
+
+
 def machine_line(data, t):
     sysd = section(data, "system")
     bits = []
@@ -280,6 +298,9 @@ def machine_line(data, t):
         bits.append("CPU %d%%" % round(sysd["cpu_pct"]))
     if isinstance(sysd.get("battery_pct"), (int, float)):
         bits.append("%d%%%s" % (round(sysd["battery_pct"]), " " + t["charging"] if sysd.get("charging") else ""))
+    line = suggestion_line(sysd, t)
+    if line:
+        bits.append(line)
     return " · ".join(bits)
 
 
@@ -423,7 +444,8 @@ def module(name, path, now, env):
     sysd = section(data, "system")
     bits = []
     if sysd.get("power_mode"):
-        bits.append(str(sysd["power_mode"]))
+        proposed = suggestion_of(sysd)[0]
+        bits.append(str(sysd["power_mode"]) + (" → " + proposed if proposed and proposed != sysd["power_mode"] else ""))
     if isinstance(sysd.get("temp_c"), (int, float)):
         bits.append("%d°" % round(sysd["temp_c"]))
     if isinstance(sysd.get("cpu_pct"), (int, float)):

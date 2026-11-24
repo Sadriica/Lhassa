@@ -207,6 +207,8 @@ def relevant_key(payload: dict) -> str:
     for key, step in (("temp_c", 5), ("cpu_pct", 10), ("battery_pct", 5)):
         if isinstance(system.get(key), (int, float)):
             system[key] = int(round(system[key] / step) * step)
+    if isinstance(system.get("suggestion"), dict):  # only a new proposal matters, not its numbers
+        system["suggestion"] = system["suggestion"].get("suggested")
     today = p.get("today") or {}
     today["api_usd"] = round(today.get("api_usd") or 0.0, 2)
     today["events"] = int((today.get("events") or 0) // 25)
@@ -307,6 +309,7 @@ class Publisher:
             "cpu": self.cpu.sample(),
             "battery": (pct, charging),
             "power_mode": c.power_mode(),
+            "suggestion": c.power_suggestion(now=now),
         }
 
     def assemble(self, snap: dict, approvals: "list[dict] | None", got: dict, now: float) -> dict:
@@ -323,7 +326,7 @@ class Publisher:
             "system": {"power_mode": got.get("power_mode") or "", "temp_c": got.get("temp"),
                        "temp_level": self.temp_level, "cpu_pct": got.get("cpu"),
                        "battery_pct": pct, "charging": bool(charging),
-                       "suggestion": None},  # reserved: Lhassa's profile suggestion
+                       "suggestion": got.get("suggestion")},  # the opt-in advisor's proposal, or None
             "today": {**ledger["today"], "commits": review["commits"], "pushes": review["push_count"]},
             "lhassa": _lhassa_section(now),
         }

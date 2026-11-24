@@ -58,9 +58,26 @@ approvals) in the new script.
 | `class` | The icon verdict: `ok`, `warn`, `alert`. |
 | `agents` | `window_s`, `total`, `hosts` (`{"claude-code": 2}`), `sessions` (`{host, repo}` per active session). |
 | `attention` | `count` and `items` (`kind`, `label`, `source`, and `id` for approvals). |
-| `system` | `power_mode`, `temp_c`, `temp_level`, `cpu_pct`, `battery_pct`, `charging`, `suggestion` (reserved, always `null`: Lhassa's profile suggestion will fill it). |
+| `system` | `power_mode`, `temp_c`, `temp_level`, `cpu_pct`, `battery_pct`, `charging`, `suggestion`: `null`, or `{suggested, current, reasons, since}` when the opt-in power advisor is running (see below). |
 | `today` | `events`, `commits`, `pushes`, `api_usd`, `top_repo`. |
 | `lhassa` | `health` (worst level of the last digest), `digest_age_s`, `model` (only when the local seat is Ollama). |
+
+### The power suggestion (`system.suggestion`)
+
+The power advisor (`lhassa observe`, off unless enabled; see `doc/observe.md`) only
+*proposes* a power profile. It leaves a tiny `0600` file,
+`$XDG_RUNTIME_DIR/lhassa/power-suggestion.json`
+(`{"v": 1, "suggested", "current", "reasons", "since", "updated"}`), replaced
+atomically on every tick. The state publisher reads it, read only, and copies it to
+`system.suggestion`. A missing file, an unreadable or malformed one, an unknown
+version or profile, or one not updated for five minutes gives `null`, so a stopped
+advisor leaves no stale hint. Schema v2 is unchanged: consumers that ignore the key
+keep working, and a state file with `suggestion: null` is valid.
+
+The System module shows the proposal only when it differs from the active profile
+(`balanced → saver`), and the tooltip carries one short line such as
+`suggest: saver (battery 24% off AC)`. Nothing here changes the profile: choosing
+one stays a manual act, and the advisor records that choice as feedback.
 
 ## What each part shows
 
