@@ -136,8 +136,10 @@ class SwayObserver:
         socket_path: Optional[str] = None,
         backoff: tuple[float, float] = (1.0, 60.0),
         on_state: Callable[[str, str], None] = lambda state, note: None,
+        on_event: Callable[[str, dict], None] = lambda kind, fields: None,
     ) -> None:
         self.writer = writer
+        self._on_event = on_event
         self.state = SwayState(titles=titles)
         self.path = socket_path if socket_path is not None else os.environ.get("SWAYSOCK", "")
         self.backoff = backoff
@@ -163,6 +165,10 @@ class SwayObserver:
                     hit = self.state.handle(mtype, payload)
                     if hit:
                         self.writer.emit(hit[0], hit[1])
+                        try:
+                            self._on_event(hit[0], hit[1])  # a listener sees the same event
+                        except Exception:
+                            pass
                 try:
                     pending, buf = _recv_frames(sock, buf)
                 except socket.timeout:

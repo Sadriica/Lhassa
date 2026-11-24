@@ -10,8 +10,12 @@ The default is to observe nothing. ``~/.lhassa/observe.json`` (or
       "sway":   {"titles": false},
       "shell":  {"full_command": false},
       "files":  {"folders": [{"path": "~/notes", "recursive": true, "max_depth": 2}],
-                 "max_watches": 256}
+                 "max_watches": 256},
+      "power_advisor": {"enabled": false}
     }
+
+``power_advisor`` is off unless ``enabled`` is true there (it is not an entry of
+``enabled``). It only proposes a power profile; see ``power_advisor.py``.
 
 A missing, unreadable or malformed file is an empty configuration (nothing runs).
 Flags can enable an observer; they can never add a watched folder: folders are
@@ -25,7 +29,10 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Optional
 
+from lhassa.observe.power_advisor import AdvisorSettings, settings_from
+
 OBSERVERS = ("system", "sway", "shell", "files")
+ALL_OBSERVERS = OBSERVERS + ("power",)  # "power" is switched on by its own section only
 
 DEFAULT_INTERVAL = 30.0
 MIN_INTERVAL = 5.0
@@ -53,6 +60,7 @@ class ObserveConfig:
     folders: tuple[Folder, ...] = ()
     max_watches: int = DEFAULT_MAX_WATCHES
     exclude: tuple[str, ...] = DEFAULT_EXCLUDE
+    power: AdvisorSettings = field(default_factory=AdvisorSettings)
     problems: tuple[str, ...] = field(default=())
 
 
@@ -101,6 +109,9 @@ def parse_config(raw: Any) -> ObserveConfig:
             )
         )
     exclude = filesc.get("exclude", list(DEFAULT_EXCLUDE))
+    powerc = _section(raw, "power_advisor")
+    if powerc.get("enabled") is True:
+        enabled_set = enabled_set | {"power"}
     return ObserveConfig(
         enabled=enabled_set,
         interval=_num(sysc.get("interval"), DEFAULT_INTERVAL, MIN_INTERVAL, MAX_INTERVAL),
@@ -109,6 +120,7 @@ def parse_config(raw: Any) -> ObserveConfig:
         folders=tuple(folders),
         max_watches=_int(filesc.get("max_watches"), DEFAULT_MAX_WATCHES, 1, HARD_MAX_WATCHES),
         exclude=tuple(str(e) for e in exclude) if isinstance(exclude, list) else DEFAULT_EXCLUDE,
+        power=settings_from(powerc),
         problems=tuple(problems),
     )
 

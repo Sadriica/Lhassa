@@ -19,8 +19,9 @@ from typing import Any, Callable, Optional
 
 from loguru import logger
 
-from lhassa.observe.config import OBSERVERS, ObserveConfig
+from lhassa.observe.config import ALL_OBSERVERS, ObserveConfig
 from lhassa.observe.files import FilesObserver
+from lhassa.observe.power_advisor import DEFAULT_TLP_CONF, PowerAdvisorObserver, suggestion_path
 from lhassa.observe.shell import ShellObserver, runtime_dir
 from lhassa.observe.sway import SwayObserver
 from lhassa.observe.system import SystemObserver
@@ -45,6 +46,8 @@ class Coordinator:
         proc_root: str | Path = "/proc",
         sys_root: str | Path = "/sys",
         swaysock: Optional[str] = None,
+        tlp_conf: str | Path = DEFAULT_TLP_CONF,
+        power_out: Optional[Path] = None,
         clock: Callable[[], float] = time.time,
         status_every: float = STATUS_EVERY,
     ) -> None:
@@ -54,6 +57,8 @@ class Coordinator:
         self.instance_id = instance_id
         self.shell_dir = shell_dir if shell_dir is not None else runtime_dir()
         self.proc_root, self.sys_root, self.swaysock = proc_root, sys_root, swaysock
+        self.tlp_conf = tlp_conf
+        self.power_out = power_out if power_out is not None else suggestion_path()
         self._clock = clock
         self.state: dict[str, dict[str, str]] = {}
         self.writers: dict[str, ObserveWriter] = {}
@@ -70,8 +75,19 @@ class Coordinator:
 
     def build(self) -> None:
         """Create the writers and observers for every enabled name."""
-        for name in OBSERVERS:
-            if name not in self.cfg.enabled:
+        power: Optional[PowerAdvisorObserver] = None
+        if "power" in self.cfg.enabled:
+            pw = ObserveWriter("power", self.records_dir, self.instance_id, clock=self._clock)
+            self.writers["power"] = pw
+            self.state["power"] = {"state": "starting", "note": ""}
+            power = PowerAdvisorObserver(
+                pw, self.cfg.power, proc_root=self.proc_root, sys_root=self.sys_root,
+                tlp_conf=self.tlp_conf, out_path=self.power_out, clock=self._clock,
+                on_state=self._setter("power"),
+            )
+            self._observers["power"] = power
+        for name in ALL_OBSERVERS:
+            if name not in self.cfg.enabled or name == "power":
                 continue
             w = ObserveWriter(name, self.records_dir, self.instance_id, clock=self._clock)
             self.writers[name] = w
@@ -81,9 +97,11 @@ class Coordinator:
                 obs: Any = SystemObserver(
                     w, interval=self.cfg.interval, proc_root=self.proc_root,
                     sys_root=self.sys_root, on_state=on,
+                    on_sample=power.on_sample if power else (lambda fields: None),
                 )
             elif name == "sway":
-                obs = SwayObserver(w, titles=self.cfg.sway_titles, socket_path=self.swaysock, on_state=on)
+                obs = SwayObserver(w, titles=self.cfg.sway_titles, socket_path=self.swaysock, on_state=on,
+                                   on_event=power.on_focus if power else (lambda kind, fields: None))
             elif name == "shell":
                 obs = ShellObserver(
                     w, directory=self.shell_dir, full_command=self.cfg.shell_full_command, on_state=on
@@ -111,7 +129,7 @@ class Coordinator:
 
     def snapshot(self, *, running: bool = True) -> dict[str, Any]:
         observers: dict[str, Any] = {}
-        for name in OBSERVERS:
+        for name in ALL_OBSERVERS:
             w = self.writers.get(name)
             st = self.state.get(name)
             if st is None:

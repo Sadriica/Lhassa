@@ -176,9 +176,11 @@ class SystemObserver:
         proc_root: str | Path = "/proc",
         sys_root: str | Path = "/sys",
         on_state: Callable[[str, str], None] = lambda state, note: None,
+        on_sample: Callable[[dict], None] = lambda fields: None,
     ) -> None:
         self.writer = writer
         self.interval = interval
+        self._on_sample = on_sample
         self.sampler = SystemSampler(proc_root, sys_root)
         self._on_state = on_state
 
@@ -191,4 +193,8 @@ class SystemObserver:
             fields = self.sampler.sample()
             if fields:
                 self.writer.emit("resource_sample", fields)
+                try:
+                    self._on_sample(fields)  # a listener (the power advisor) reuses the reading
+                except Exception:
+                    pass
             stop.wait(self.interval)
