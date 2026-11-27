@@ -11,7 +11,7 @@ It has three doors onto one engine (`lhassa/review/`):
 |---|---|---|
 | Git hooks | `scripts/hooks/commit-msg`, `scripts/hooks/pre-push` | warn; exit 0 unless strict |
 | Claude Code `PreToolUse` | `scripts/hooks/claude-pretooluse` | warn and log; fail open |
-| CLI | `lhassa review commit-range RANGE`, `message FILE`, `text FILE` | report; exit 0 unless `--strict` |
+| CLI | `lhassa review commit-range RANGE`, `message FILE`, `text FILE`, `recent [--days N]` | report; exit 0 unless `--strict`; `recent` lists the last runs that had findings (rule, severity, file and line; never the text) |
 
 The engine is stdlib-only (plus the secret shapes in `lhassa/privacy.py`), so
 the hooks start fast and do not need the full runtime. They run with

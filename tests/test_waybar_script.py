@@ -204,9 +204,9 @@ def _section(tmp_path, payload=None, section=None):
     return wb.section_url(str(path), section)
 
 
-def test_the_click_opens_approvals_by_default(tmp_path):
+def test_the_click_opens_approvals_when_some_wait_and_the_overview_when_nothing_does(tmp_path):
     assert _section(tmp_path, state(approvals=3)) == "http://127.0.0.1:7766/#approvals"
-    assert _section(tmp_path, state()) == "http://127.0.0.1:7766/#approvals"
+    assert _section(tmp_path, state()) == "http://127.0.0.1:7766/#overview"  # not an empty approvals page
 
 
 def test_the_click_opens_health_when_only_a_check_is_failing(tmp_path):
@@ -216,11 +216,11 @@ def test_the_click_opens_health_when_only_a_check_is_failing(tmp_path):
 
 def test_an_explicit_known_section_wins_and_an_unknown_one_is_ignored(tmp_path):
     assert _section(tmp_path, state(), "integrity").endswith("#integrity")
-    assert _section(tmp_path, state(), "../evil").endswith("#approvals")  # never a free-form fragment
+    assert _section(tmp_path, state(), "../evil").endswith("#overview")  # never a free-form fragment
 
 
 def test_the_click_without_a_state_file_still_gives_a_local_url(tmp_path):
-    assert _section(tmp_path) == "http://127.0.0.1:7766/#approvals"
+    assert _section(tmp_path) == "http://127.0.0.1:7766/#overview"
 
 
 # ── v2: icon + counter, tooltip sections, drawer modules ─────────────────────
@@ -613,3 +613,50 @@ def test_system_module_without_or_with_agreeing_proposal_is_unchanged(tmp_path):
     assert mod(tmp_path, "system", p)["text"] == base["text"]
     p["system"]["suggestion"] = "garbage"
     assert mod(tmp_path, "system", p) == base
+
+
+# ── the click when what needs you has no dashboard section ───────────────────
+
+def _items(*kinds):
+    return {"attention": {"count": len(kinds), "items": [
+        {"kind": k, "label": "arch-setup", "n": 5, "source": "pre-push review"} for k in kinds]}}
+
+
+@pytest.mark.parametrize("kinds, expected", [
+    (("approval",), ("section", "approvals")),
+    (("approval", "push"), ("section", "approvals")),
+    (("health",), ("section", "fleet")),
+    (("service", "push"), ("section", "fleet")),
+    (("push",), ("details", None)),
+    (("review", "ci"), ("details", None)),
+    ((), ("section", "overview")),
+])
+def test_open_target_by_the_first_thing_that_needs_you(kinds, expected):
+    assert wb.open_target({**state(), **_items(*kinds)}) == expected
+    assert wb.open_target({}) == ("section", "overview")
+    assert wb.open_target({"health_failing": ["disk"]}) == ("section", "fleet")
+
+
+def test_a_push_with_findings_is_shown_not_sent_to_an_empty_approvals_page(tmp_path):
+    path = tmp_path / "waybar.json"
+    path.write_text(json.dumps({**state(), **_items("push")}))
+    opened, notified = [], []
+
+    class Done:
+        returncode = 0
+
+    rc = wb.click(str(path), {"LHASSA_WAYBAR_LANG": "en"},
+                  run=lambda argv, **kw: notified.append(argv) or Done(),
+                  opener=lambda url: opened.append(url) or True)
+    assert opened == []  # nothing in the dashboard is about a push
+    assert rc == 0 and len(notified) == 1
+    text = " ".join(notified[0])
+    assert "push with findings: arch-setup (5)" in text and "lhassa review recent" in text
+
+
+def test_a_click_with_approvals_opens_the_dashboard(tmp_path):
+    path = tmp_path / "waybar.json"
+    path.write_text(json.dumps({**state(approvals=2), **_items("approval", "push")}))
+    opened = []
+    assert wb.click(str(path), {}, run=lambda *a, **k: None, opener=lambda u: opened.append(u) or True) == 0
+    assert opened == ["http://127.0.0.1:7766/#approvals"]

@@ -75,6 +75,60 @@ def _run_text(path: str, kind: str, as_json: bool, strict: bool, fail_on: str,
     return _exit(findings, strict, fail_on)
 
 
+def recent_findings(days: float = 1.0, now: "float | None" = None, path: "Path | None" = None) -> list[dict]:
+    """Records of the review log from the last ``days`` that carry warn or critical findings.
+
+    Each: ``{ts, source, event, repo, counts, findings: [{rule, severity, subject, file, line}]}``.
+    Findings never carry the offending text (the rules never echo a secret or a name),
+    so this is safe to print. Newest last.
+    """
+    import time as _time
+    from datetime import datetime
+
+    from lhassa.review.log import log_path
+
+    now = _time.time() if now is None else now
+    out: list[dict] = []
+    try:
+        lines = Path(path or log_path()).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return out
+    for line in lines[-5000:]:
+        try:
+            rec = json.loads(line)
+            when = datetime.strptime(str(rec["ts"]), "%Y-%m-%dT%H:%M:%S%z").timestamp()
+        except (ValueError, KeyError, TypeError):
+            continue
+        counts = rec.get("counts") or {}
+        if now - when > days * 86400 or not (counts.get("warn") or counts.get("critical")):
+            continue
+        out.append({"ts": rec["ts"], "source": rec.get("source", ""), "event": rec.get("event", ""),
+                    "repo": rec.get("repo", ""), "counts": counts,
+                    "findings": [{k: f.get(k) for k in ("rule", "severity", "subject", "file", "line")}
+                                 for f in rec.get("findings") or [] if isinstance(f, dict)]})
+    return out
+
+
+def run_recent(days: float = 1.0, as_json: bool = False) -> int:
+    rows = recent_findings(days)
+    if as_json:
+        print(json.dumps(rows, indent=2))
+        return 0
+    if not rows:
+        print(f"review: no findings in the last {days:g} day(s)")
+        return 0
+    for rec in rows:
+        repo = Path(rec["repo"]).name if rec["repo"] else rec["source"] or "?"
+        c = rec["counts"]
+        print(f"{rec['ts'][:16]}  {rec['event']:<10} {repo}  ({c.get('critical', 0)} critical, {c.get('warn', 0)} warn)")
+        for f in rec["findings"][:20]:
+            where = f"{f.get('file') or f.get('subject') or ''}:{f['line']}" if f.get("line") else (f.get("file") or f.get("subject") or "")
+            print(f"    {f.get('severity', ''):<8} {f.get('rule', ''):<20} {where}")
+        if len(rec["findings"]) > 20:
+            print(f"    ... and {len(rec['findings']) - 20} more")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="lhassa review",
                                 description="Deterministic pre-flight review (no LLM).")

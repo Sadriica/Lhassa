@@ -395,3 +395,32 @@ def test_pre_push_hook_logs_the_push_and_never_blocks(tmp_path):
     push = [x for x in rows if x["event"] == "pre-push"][-1]
     assert push["refs"][0]["new_branch"] is True and push["counts"]["warn"] >= 1
     assert sh(remote, "git", "rev-parse", "main").returncode == 0
+
+
+# ── lhassa review recent: where a "push with findings" can be looked at ──────
+
+def test_recent_lists_findings_without_their_text(tmp_path, monkeypatch):
+    import time
+
+    from lhassa.review.cli import recent_findings, run_recent
+    from lhassa.review.log import record_run
+    from lhassa.review.rules import Finding
+
+    record_run("git-hook", "pre-push", [
+        Finding("emdash", "warn", "cb936af", "em dash (U+2014)", "docs/a.md", 53),
+        Finding("secret.prefixed", "critical", "cb936af", "secret-shaped value (not shown)", "x.env", 2),
+    ], repo="/home/someone/arch-setup")
+    record_run("git-hook", "commit-msg", [], repo="/home/someone/arch-setup")  # clean: not listed
+    rows = recent_findings(1.0)
+    assert len(rows) == 1 and rows[0]["event"] == "pre-push" and rows[0]["counts"]["critical"] == 1
+    assert {f["rule"] for f in rows[0]["findings"]} == {"emdash", "secret.prefixed"}
+    assert "not shown" not in json.dumps(rows[0]["findings"])  # no message text, only rule and place
+    assert recent_findings(1.0, now=time.time() + 3 * 86400) == []  # outside the window
+    assert run_recent(1.0) == 0
+
+
+def test_recent_without_a_log_is_an_empty_answer(capsys):
+    from lhassa.review.cli import run_recent
+
+    assert run_recent(1.0) == 0
+    assert "no findings" in capsys.readouterr().out

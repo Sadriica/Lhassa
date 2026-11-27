@@ -69,6 +69,7 @@ TEXTS = {
         "machine": "Machine",
         "nothing": "Nothing needs you",
         "k_approval": "approval", "k_ledger": "agent decision", "k_review": "critical finding",
+        "details_title": "Lhassa: needs you", "details_hint": "Details: lhassa review recent",
         "k_push": "push with findings", "k_ci": "CI red", "k_service": "service down",
         "k_health": "health check",
         "p_approval": "approvals", "p_ledger": "decisions", "p_review": "findings",
@@ -111,6 +112,7 @@ TEXTS = {
         "machine": "Máquina",
         "nothing": "Nada te necesita",
         "k_approval": "aprobación", "k_ledger": "decisión de agente", "k_review": "hallazgo crítico",
+        "details_title": "Lhassa: te necesita", "details_hint": "Detalle: lhassa review recent",
         "k_push": "push con hallazgos", "k_ci": "CI en rojo", "k_service": "servicio caído",
         "k_health": "chequeo de salud",
         "p_approval": "aprobaciones", "p_ledger": "decisiones", "p_review": "hallazgos",
@@ -469,27 +471,59 @@ def dashboard_url(path):
     return DEFAULT_URL
 
 
+def open_target(data):
+    """Where a plain click should go: ``("section", name)`` or ``("details", None)``.
+
+    The dashboard has a section for approvals and one for health (``fleet``, Readiness),
+    nothing for a finding in a push or a red CI run; sending those to an empty approvals
+    page is what this avoids. Approvals win (they come first in the attention list), then
+    health and services; anything else is shown as a notification with its origin. With
+    nothing to attend to, the overview opens.
+    """
+    items = items_of(data) if isinstance(data, dict) else []
+    kinds = [i.get("kind") for i in items]
+    if isinstance(data, dict) and (data.get("approvals") or "approval" in kinds):
+        return ("section", "approvals")
+    if not items:
+        failing = isinstance(data, dict) and data.get("health_failing")
+        return ("section", "fleet" if failing else "overview")
+    if kinds[0] in ("health", "service"):
+        return ("section", "fleet")
+    return ("details", None)
+
+
+def load_state(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
 def section_url(path, section_name=None):
     """The dashboard URL with a ``#<section>`` hash.
 
-    ``section_name`` must be one of :data:`OPEN_SECTIONS`; without one the click picks
-    what needs attention: approvals when any wait, else fleet (Readiness) when a
-    check or a service is failing, else approvals.
+    ``section_name`` must be one of :data:`OPEN_SECTIONS`; otherwise the section comes
+    from :func:`open_target` (``overview`` when the click has no section to offer).
     """
     base = dashboard_url(path).rstrip("/")
     if section_name not in OPEN_SECTIONS:
-        section_name = "approvals"
-        try:
-            with open(path, encoding="utf-8") as fh:
-                data = json.load(fh)
-            kinds = [i.get("kind") for i in items_of(data)]
-            if "approval" in kinds or data.get("approvals"):
-                pass
-            elif data.get("health_failing") or "service" in kinds or "health" in kinds:
-                section_name = "fleet"
-        except (OSError, ValueError, AttributeError):
-            pass
+        kind, value = open_target(load_state(path))
+        section_name = value if kind == "section" else "overview"
     return base + "/#" + section_name
+
+
+def click(path, env, run=subprocess.run, opener=None):
+    """The left click: open the right dashboard section, or show what needs you."""
+    opener = opener or open_url
+    data = load_state(path)
+    kind, value = open_target(data)
+    if kind == "section":
+        return 0 if opener(dashboard_url(path).rstrip("/") + "/#" + value) else 1
+    t = TEXTS[lang(env)]
+    body = summary_body(data, t) + "\n" + t["details_hint"]
+    return 0 if notify(t["details_title"], body, run) else 1
 
 
 def write_mode(path, mode, env):
@@ -684,7 +718,9 @@ def main(argv, env=None):
         print(json.dumps(module(command, path, time.time(), env)))
         return 0
     if command == "open":
-        return 0 if open_url(section_url(path, argv[2] if len(argv) > 2 else None)) else 1
+        if len(argv) > 2 and argv[2] in OPEN_SECTIONS:
+            return 0 if open_url(section_url(path, argv[2])) else 1
+        return click(path, env)
     if command == "scroll" and len(argv) > 2 and argv[2] in ("up", "down"):
         try:
             scroll(path, argv[2], env)

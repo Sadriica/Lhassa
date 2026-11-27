@@ -56,3 +56,14 @@ def text_cmd(
 
     raise typer.Exit(run_text(file, as_json=as_json, strict=strict,
                               fail_on=fail_on, log=not no_log))
+
+
+@review_app.command("recent")
+def recent_cmd(
+    days: float = typer.Option(1.0, "--days", help="How far back to look."),
+    as_json: bool = typer.Option(False, "--json"),
+) -> None:
+    """List recent runs that had findings (rule, severity, file and line; never the text)."""
+    from lhassa.review.cli import run_recent
+
+    raise typer.Exit(run_recent(days, as_json=as_json))

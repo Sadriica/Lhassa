@@ -124,7 +124,7 @@ named in the review log.
 
 | Gesture | Effect |
 | --- | --- |
-| Left click | `lhassa-waybar open`: the dashboard on `#approvals` when something waits, `#fleet` when only a check or a service is failing. |
+| Left click | `lhassa-waybar open`: the dashboard on `#approvals` when approvals wait, on `#fleet` (health) when the first thing that needs you is a failing check or service, and on `#overview` when nothing does. Anything the dashboard has no section for (a push or a commit with review findings, a red CI run) is shown as a notification listing each item with its origin, plus the hint to run `lhassa review recent`, instead of opening an empty page. |
 | Right click | `lhassa-waybar menu`, a `wofi --dmenu` menu (below). |
 | Mouse wheel | `lhassa-waybar scroll up|down`: cycles the counter mode and refreshes only the icon (`pkill -RTMIN+14 waybar`). |
 
