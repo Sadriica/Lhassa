@@ -37,6 +37,8 @@ AGENT_WINDOW_S = 300
 
 #: Findings and pushes older than this leave the Attention module.
 ATTENTION_WINDOW_S = 24 * 3600
+#: A push whose only findings are warnings fades sooner: it is a heads-up, not a problem.
+PUSH_WARN_WINDOW_S = 4 * 3600
 
 #: Cap on how much of the review log tail is read (it only grows).
 REVIEW_TAIL_BYTES = 512 * 1024
@@ -327,14 +329,18 @@ def collect_review(path: "Path | None" = None, now: "float | None" = None) -> di
             break  # the log is chronological: nothing older matters
         if noise or (rec.get("repo") and not repo):
             continue  # scratch or private: not even its findings are surfaced
-        if crit and (event, repo) not in seen_crit:
+        # The NEWEST run of each kind in a repo decides: a later clean run means the
+        # finding was dealt with, so an older dirty one must not keep the bar lit.
+        if (event, repo) not in seen_crit:
             seen_crit.add((event, repo))
-            out["critical"].append({"kind": "review", "label": repo or str(rec.get("source") or "review")[:30], "n": crit,
-                                    "source": "lhassa review"})
-        if event == "pre-push" and (crit or warn) and repo not in seen_push:
+            if crit:
+                out["critical"].append({"kind": "review", "label": repo or str(rec.get("source") or "review")[:30], "n": crit,
+                                        "source": "lhassa review"})
+        if event == "pre-push" and repo not in seen_push:
             seen_push.add(repo)
-            out["pushes"].append({"kind": "push", "label": repo or str(rec.get("source") or "review")[:30], "n": crit + warn,
-                                  "source": "pre-push review"})
+            if crit or (warn and now - ts <= PUSH_WARN_WINDOW_S):
+                out["pushes"].append({"kind": "push", "label": repo or str(rec.get("source") or "review")[:30], "n": crit + warn,
+                                      "source": "pre-push review"})
     return out
 
 

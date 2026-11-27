@@ -236,6 +236,32 @@ def test_review_critical_findings_and_pushes_with_findings(tmp_path):
     assert got["pushes"] == [{"kind": "push", "label": "beta", "n": 1, "source": "pre-push review"}]
 
 
+def test_a_later_clean_run_resolves_an_older_dirty_one(tmp_path):
+    a = repo(tmp_path, "alpha")
+    log = write_log(tmp_path / "r.jsonl", [
+        rec(NOW - 900, "pre-push", a, warn=5),
+        rec(NOW - 800, "commit-msg", a, crit=1),
+        rec(NOW - 100, "pre-push", a),            # pushed again, clean
+        rec(NOW - 50, "commit-msg", a),           # and a clean commit message
+    ])
+    got = wc.collect_review(log, now=NOW)
+    assert got["pushes"] == [] and got["critical"] == []
+    assert got["push_count"] == 2
+
+
+def test_a_push_with_only_warnings_fades_after_a_few_hours_but_a_critical_one_stays(tmp_path):
+    a, b = repo(tmp_path, "alpha"), repo(tmp_path, "beta")
+    old = NOW - wc.PUSH_WARN_WINDOW_S - 600
+    log = write_log(tmp_path / "r.jsonl", [
+        rec(old, "pre-push", a, warn=5),
+        rec(old, "pre-push", b, crit=1),
+    ])
+    got = wc.collect_review(log, now=NOW)
+    assert [p["label"] for p in got["pushes"]] == ["beta"]
+    soon = write_log(tmp_path / "s.jsonl", [rec(NOW - 600, "pre-push", a, warn=5)])
+    assert [p["label"] for p in wc.collect_review(soon, now=NOW)["pushes"]] == ["alpha"]
+
+
 def test_a_finding_from_a_run_without_a_repo_is_not_attention(tmp_path):
     """A dry run of a hook (no repo at all) is not the owner's work."""
     log = write_log(tmp_path / "r.jsonl", [{**rec(NOW - 5, "check", "", crit=1), "source": "claude-pretooluse"},

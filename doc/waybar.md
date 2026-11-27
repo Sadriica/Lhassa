@@ -96,7 +96,7 @@ the state file.
 
 **Attention module** (hidden when empty). In priority order: pending approvals of
 the brain, undecided decisions in the agent ledger, critical findings from
-`lhassa review` (last 24 h), pushes with findings, GitHub Actions in red, failed
+`lhassa review` (last 24 h), pushes with findings (the newest run in a repo decides, so a later clean push or commit clears it; a push with only warnings fades after 4 h, one with critical findings stays 24 h), GitHub Actions in red, failed
 `lhassa-*` user services (`systemctl --user --failed`) and failing health checks.
 Each item carries its origin.
 
