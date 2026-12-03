@@ -10,6 +10,8 @@
 # shell observer), so a stopped observer costs one stat and one read per prompt.
 
 [[ $- == *i* ]] || return 0 2>/dev/null
+# EPOCHREALTIME and EPOCHSECONDS arrive with bash 5 (macOS ships 3.2): stay out of the way.
+(( ${BASH_VERSINFO[0]:-0} >= 5 )) 2>/dev/null || return 0 2>/dev/null
 [[ -n ${__lhassa_hook_loaded-} ]] && return 0
 __lhassa_hook_loaded=1
 
@@ -38,7 +40,7 @@ __lhassa_precmd() {
   # The receiver stamps the file every few seconds: a stamp older than 30 s means it is
   # wedged, and a full FIFO would block this prompt. No stamp (an old receiver): no check.
   [[ -z $stamp || $stamp == *[!0-9]* ]] || (( EPOCHSECONDS - stamp <= 30 )) || return $rc
-  [[ -d /proc/$pid && -p $__lhassa_dir/shell.fifo ]] || return $rc
+  kill -0 "$pid" 2>/dev/null && [[ -p $__lhassa_dir/shell.fifo ]] || return $rc
   if [[ -n ${LHASSA_OBSERVE_FULL-} ]]; then
     full=$(HISTTIMEFORMAT= history 1)
     [[ $full =~ ^[[:space:]]*[0-9]+[[:space:]]+(.*)$ ]] && full=${BASH_REMATCH[1]}

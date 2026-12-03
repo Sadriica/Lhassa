@@ -153,7 +153,27 @@ def test_unusable_directory_is_inactive_without_raising(tmp_path):
 HOOK = resources.files("lhassa.observe") / "hooks" / "observe.bash"
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def _find_bash5():
+    """A bash of major version 5 or newer: the PATH one, else the usual Homebrew spots."""
+    for cand in (shutil.which("bash"), "/opt/homebrew/bin/bash", "/usr/local/bin/bash"):
+        if not cand or not os.access(cand, os.X_OK):
+            continue
+        try:
+            out = subprocess.run([cand, "-c", "echo ${BASH_VERSINFO[0]}"], capture_output=True,
+                                 text=True, timeout=10).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if out.isdigit() and int(out) >= 5:
+            return cand
+    return None
+
+
+BASH5 = _find_bash5()
+# macOS ships bash 3.2, which lacks EPOCHREALTIME and EPOCHSECONDS; the hook stays out of it.
+needs_bash5 = pytest.mark.skipif(BASH5 is None, reason="needs bash 5 or newer (macOS ships 3.2; brew install bash)")
+
+
+@needs_bash5
 def test_real_bash_hook_sends_one_record_per_command(receiver, tmp_path):
     obs, w, d = receiver
     script = f"""source {HOOK}
@@ -162,7 +182,7 @@ cd /tmp
 SECRET=hunter2 true
 """
     env = {**os.environ, "LHASSA_OBSERVE_DIR": str(d), "HISTFILE": "/dev/null"}
-    subprocess.run(["bash", "--norc", "--noprofile", "-i"], input=script, text=True, env=env,
+    subprocess.run([BASH5, "--norc", "--noprofile", "-i"], input=script, text=True, env=env,
                    capture_output=True, timeout=20)
     _wait(w, 3)
     evs = _events(tmp_path)
@@ -172,19 +192,19 @@ SECRET=hunter2 true
     assert "hunter2" not in open(next((tmp_path / "rec").rglob("*.jsonl"))).read()
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+@needs_bash5
 def test_bash_hook_is_silent_without_a_receiver(tmp_path):
     env = {**os.environ, "LHASSA_OBSERVE_DIR": str(tmp_path / "none"), "HISTFILE": "/dev/null"}
-    r = subprocess.run(["bash", "--norc", "--noprofile", "-i"], input=f"source {HOOK}\ntrue\n", text=True,
+    r = subprocess.run([BASH5, "--norc", "--noprofile", "-i"], input=f"source {HOOK}\ntrue\n", text=True,
                        env=env, capture_output=True, timeout=20)
     assert r.returncode == 0 and "No such file" not in r.stderr and not (tmp_path / "none").exists()
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+@needs_bash5
 def test_bash_hook_preserves_exit_status(receiver):
     obs, w, d = receiver
     env = {**os.environ, "LHASSA_OBSERVE_DIR": str(d), "HISTFILE": "/dev/null"}
-    r = subprocess.run(["bash", "--norc", "--noprofile", "-i"],
+    r = subprocess.run([BASH5, "--norc", "--noprofile", "-i"],
                        input=f"source {HOOK}\nfalse\necho rc=$?\n", text=True, env=env,
                        capture_output=True, timeout=20)
     assert "rc=1" in r.stdout
@@ -211,11 +231,11 @@ def test_the_pid_file_carries_a_fresh_heartbeat_stamp(receiver, monkeypatch):
 
 def _run_hook(d, commands):
     env = {**os.environ, "LHASSA_OBSERVE_DIR": str(d), "HISTFILE": "/dev/null"}
-    return subprocess.run(["bash", "--norc", "--noprofile", "-i"], input=f"source {HOOK}\n{commands}\n",
+    return subprocess.run([BASH5, "--norc", "--noprofile", "-i"], input=f"source {HOOK}\n{commands}\n",
                           text=True, env=env, capture_output=True, timeout=20)
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+@needs_bash5
 def test_the_hook_stays_quiet_when_the_receiver_heartbeat_is_stale(receiver, tmp_path):
     obs, w, d = receiver
     (d / "shell.pid").write_text(f"{os.getpid()} {int(time.time()) - 120}\n")  # alive but wedged
@@ -232,7 +252,7 @@ def test_the_hook_stays_quiet_when_the_receiver_heartbeat_is_stale(receiver, tmp
         os.close(fd)
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+@needs_bash5
 def test_the_hook_still_sends_with_a_fresh_stamp_and_with_an_old_style_pid_file(receiver, tmp_path):
     obs, w, d = receiver
     (d / "shell.pid").write_text(f"{os.getpid()}\n")  # a receiver from before the heartbeat
@@ -266,3 +286,19 @@ def test_a_long_directory_degrades_to_fifo_only_instead_of_failing(tmp_path):
         stop.set()
         t.join(3)
         w.close()
+
+
+@needs_bash5
+def test_the_bash_hook_does_nothing_on_a_bash_that_is_too_old(tmp_path):
+    # Simulate bash 3.2 by raising the hook's version floor: it must return quietly,
+    # leave PROMPT_COMMAND and the DEBUG trap alone, and not break the shell.
+    old = tmp_path / "hook-for-an-old-bash.bash"
+    text = HOOK.read_text()
+    assert "-ge" not in text and ">= 5" in text
+    old.write_text(text.replace(">= 5", ">= 99"))
+    script = f'source {old}\necho "pc=[${{PROMPT_COMMAND-}}] loaded=[${{__lhassa_hook_loaded-}}]"\ntrue\n'
+    env = {**os.environ, "LHASSA_OBSERVE_DIR": str(tmp_path / "none"), "HISTFILE": "/dev/null"}
+    r = subprocess.run([BASH5, "--norc", "--noprofile", "-i"], input=script, text=True, env=env,
+                       capture_output=True, timeout=20)
+    assert r.returncode == 0 and "pc=[] loaded=[]" in r.stdout
+    assert "error" not in r.stderr.lower() and "syntax" not in r.stderr.lower()

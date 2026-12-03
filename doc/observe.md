@@ -97,6 +97,8 @@ withheld if any token touches a never-keep path. The hook stays silent when the
 receiver is not running (it checks the receiver's pid file, one `read` and one
 `stat` per prompt), so a stopped observer cannot make a prompt block.
 
+The bash hook needs bash 5 or newer (it uses `EPOCHREALTIME` and `EPOCHSECONDS`). On an older bash, such as the 3.2 that macOS ships, it returns quietly without installing anything and the shell is left alone; install a newer bash (for example with Homebrew) to use it.
+
 Install by hand (this project never edits your rc files). In `~/.bashrc`:
 
 ```bash
