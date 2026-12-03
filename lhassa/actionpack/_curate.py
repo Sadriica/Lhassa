@@ -36,7 +36,8 @@ async def curate_skills(params: dict) -> str:
             f"curate_skills: checked {summary.get('checked', 0)}, "
             f"stale {summary.get('stale', 0)}, "
             f"archived {summary.get('archived', 0)}, "
-            f"skipped_pinned {summary.get('skipped_pinned', 0)}"
+            f"skipped_pinned {summary.get('skipped_pinned', 0)}, "
+            f"skipped_rules {summary.get('skipped_rules', 0)}"
         )
     except Exception as exc:  # an action must NEVER raise
         return f"curate_skills: error: {exc}"

@@ -6,7 +6,9 @@ A Hermes-style curator: every skill read for use is tallied in a sidecar
 state}``), and a weekly, deterministic sweep (:func:`run_transitions`, wired as
 the ``curate_skills`` action) walks that telemetry to move unused skills
 through ``active -> stale -> archived``. Pinned skills are exempt from every
-transition. Nothing is ever deleted: an "archived" skill is moved (not
+transition, and so are **rule skills** (see :func:`is_rule_skill`): a skill
+that states rules or policy is consulted rarely by design, so "unused" says
+nothing about it. Nothing is ever deleted: an "archived" skill is moved (not
 removed) into ``<skills_dir>/.archive/``, and the whole skills directory is
 tarred into ``<skills_dir>/.backups/`` the moment before the first archive of
 a run. No LLM is involved anywhere in this module.
@@ -33,6 +35,7 @@ if TYPE_CHECKING:
     from lhassa.config import Config
 
 __all__ = [
+    "is_rule_skill",
     "STATE_ACTIVE",
     "STATE_STALE",
     "STATE_ARCHIVED",
@@ -55,6 +58,32 @@ _STATES = (STATE_ACTIVE, STATE_STALE, STATE_ARCHIVED)
 
 # Directories under skills_dir that are curator plumbing, never a skill itself.
 _RESERVED_DIRS = (BACKUPS_DIR, ARCHIVE_DIR)
+
+#: Values of the ``kind`` frontmatter key (inside ``metadata``), or tags, that mark a
+#: skill as a rule or policy: a standing instruction rather than a tool that is used.
+RULE_KINDS = frozenset({"rule", "rules", "policy", "policies"})
+
+
+def is_rule_skill(folder: Path) -> bool:
+    """True when the skill at ``folder`` declares itself a rule or policy skill.
+
+    Read from the SKILL.md frontmatter: ``metadata.kind`` (or ``metadata.type``)
+    in :data:`RULE_KINDS`, or a ``rule``/``policy`` entry in ``metadata.tags``.
+    Never raises; an unreadable or malformed skill is simply not a rule skill.
+    """
+    try:
+        from lhassa.skills.skillmd import parse_skill_md
+
+        meta = parse_skill_md((folder / "SKILL.md").read_text(encoding="utf-8")).metadata or {}
+        for key in ("kind", "type"):
+            if str(meta.get(key, "")).strip().lower() in RULE_KINDS:
+                return True
+        tags = meta.get("tags") or []
+        if isinstance(tags, str):
+            tags = [tags]
+        return any(str(tag).strip().lower() in RULE_KINDS for tag in tags)
+    except Exception:
+        return False
 
 
 def _resolve_config(config: "Optional[Config]") -> "Config":
@@ -245,10 +274,13 @@ def run_transitions(
 
     ``now`` is accepted for testability; resolved exactly once so a run is
     internally consistent (the backup stamp and every age comparison agree).
+    Rule and policy skills (:func:`is_rule_skill`) are exempt like pinned ones and
+    are counted in ``skipped_rules``.
 
-    Returns ``{"checked", "stale", "archived", "skipped_pinned"}``. Never raises.
+    Returns ``{"checked", "stale", "archived", "skipped_pinned", "skipped_rules"}``.
+    Never raises.
     """
-    summary = {"checked": 0, "stale": 0, "archived": 0, "skipped_pinned": 0}
+    summary = {"checked": 0, "stale": 0, "archived": 0, "skipped_pinned": 0, "skipped_rules": 0}
     try:
         cfg = _resolve_config(config)
         skills_dir = _skills_dir(cfg)
@@ -277,6 +309,9 @@ def run_transitions(
             pinned = bool(existing.get("pinned")) if isinstance(existing, dict) else False
             if pinned:
                 summary["skipped_pinned"] += 1
+                continue
+            if is_rule_skill(folder):
+                summary["skipped_rules"] += 1
                 continue
 
             last_used: Optional[datetime] = None

@@ -135,7 +135,7 @@ def test_fresh_skill_stays_active(tmp_path):
     now = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
     summary = curator.run_transitions(cfg, now=now)
-    assert summary == {"checked": 1, "stale": 0, "archived": 0, "skipped_pinned": 0}
+    assert summary == {"checked": 1, "stale": 0, "archived": 0, "skipped_pinned": 0, "skipped_rules": 0}
     assert curator.get_usage(cfg)["fresh"]["state"] == curator.STATE_ACTIVE
     # still on disk, not archived
     assert (Path(cfg.skills_dir) / "fresh").exists()
@@ -196,7 +196,7 @@ def test_pinned_skill_exempt_from_all_transitions(tmp_path):
 def test_no_skills_dir_degrades(tmp_path):
     cfg = _cfg(tmp_path)  # skills_dir never created
     summary = curator.run_transitions(cfg, now=datetime(2026, 1, 1, tzinfo=timezone.utc))
-    assert summary == {"checked": 0, "stale": 0, "archived": 0, "skipped_pinned": 0}
+    assert summary == {"checked": 0, "stale": 0, "archived": 0, "skipped_pinned": 0, "skipped_rules": 0}
 
 
 def test_recorded_use_resets_the_baseline(tmp_path):
@@ -298,3 +298,61 @@ async def test_curate_skills_action_never_raises(tmp_path, monkeypatch):
     monkeypatch.setattr(_curate._watcher, "is_active", _boom)
     result = await _curate.curate_skills({})
     assert result.startswith("curate_skills: error:")
+
+
+# ── rule and policy skills are exempt ─────────────────────────────────────────
+
+
+def _old(days: int) -> datetime:
+    return datetime.now(timezone.utc) - timedelta(days=days)
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        {"kind": "rule"},
+        {"kind": "Policy"},
+        {"type": "rules"},
+        {"tags": ["style", "rule"]},
+        {"tags": "policy"},
+    ],
+)
+def test_rule_skills_are_never_aged(tmp_path, metadata):
+    cfg = _cfg(tmp_path)
+    store = SkillStore(cfg)
+    folder = store.save(Skill(name="no-slop", description="d", instructions="b", metadata=metadata))
+    import os
+
+    ts = _old(400).timestamp()
+    os.utime(folder, (ts, ts))
+    os.utime(folder / "SKILL.md", (ts, ts))
+
+    summary = curator.run_transitions(cfg)
+
+    assert summary["skipped_rules"] == 1
+    assert summary["archived"] == 0 and summary["stale"] == 0
+    assert folder.exists()
+
+
+def test_plain_skill_with_same_age_is_still_archived(tmp_path):
+    cfg = _cfg(tmp_path)
+    plain = _touch_skill(cfg, "plain", _old(400))
+    rule_store = SkillStore(cfg)
+    rule = rule_store.save(Skill(name="rules", description="d", instructions="b", metadata={"kind": "rule"}))
+    import os
+
+    ts = _old(400).timestamp()
+    os.utime(rule, (ts, ts))
+    os.utime(rule / "SKILL.md", (ts, ts))
+
+    summary = curator.run_transitions(cfg)
+
+    assert summary["archived"] == 1
+    assert summary["skipped_rules"] == 1
+    assert not plain.exists()
+    assert rule.exists()
+
+
+def test_is_rule_skill_tolerates_a_broken_skill(tmp_path):
+    (tmp_path / "broken").mkdir()
+    assert curator.is_rule_skill(tmp_path / "broken") is False
