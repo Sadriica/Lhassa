@@ -53,6 +53,8 @@ STALE_AFTER = 30
 MAX_RECORD = 4000  # below PIPE_BUF (4096) so a FIFO write stays atomic
 CWD_MAX = 512
 FULL_MAX = 500
+#: Longest socket path we bind (macOS allows 104 bytes including the NUL, Linux 108).
+SOCKET_PATH_MAX = 100
 _TOKEN_OK = re.compile(r"^[A-Za-z0-9_.+@%:,-]{1,64}$")
 _ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 
@@ -170,7 +172,12 @@ class ShellObserver:
         os.chmod(self.fifo_path, 0o600)
         return os.open(self.fifo_path, os.O_RDWR | os.O_NONBLOCK | os.O_CLOEXEC)
 
-    def _open_socket(self) -> socket.socket:
+    def _open_socket(self) -> Optional[socket.socket]:
+        # A unix socket path is limited (104 bytes on macOS, 108 on Linux). The shell
+        # hooks write to the FIFO and never to the socket, so a long directory (a long
+        # XDG_RUNTIME_DIR, a macOS temp dir) degrades to FIFO-only instead of failing.
+        if len(os.fsencode(self.sock_path)) > SOCKET_PATH_MAX:
+            return None
         try:
             if stat.S_ISSOCK(os.lstat(self.sock_path).st_mode):
                 os.unlink(self.sock_path)
@@ -233,8 +240,10 @@ class ShellObserver:
             sock = self._open_socket()
             self._beat(force=True)
             sel.register(fifo_fd, selectors.EVENT_READ, "fifo")
-            sel.register(sock, selectors.EVENT_READ, "sock")
-            self._on_state("active", f"listening in {self.dir}")
+            if sock is not None:
+                sel.register(sock, selectors.EVENT_READ, "sock")
+            note = "" if sock is not None else " (FIFO only: the socket path is too long)"
+            self._on_state("active", f"listening in {self.dir}{note}")
             buf = b""
             while not stop.is_set():
                 self._beat()

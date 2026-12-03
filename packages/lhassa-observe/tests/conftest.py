@@ -5,6 +5,10 @@ applies its module-level isolation and re-exports its fixtures, including the
 autouse ones that keep every test off ``~/.lhassa/brain.db``.
 """
 
+import shutil
+import tempfile
+from pathlib import Path
+
 import pytest
 
 from tests.conftest import (  # noqa: F401
@@ -38,3 +42,16 @@ def _no_real_sway(tmp_path, monkeypatch):
     """The sway observer discovers sockets under XDG_RUNTIME_DIR: never the real one."""
     monkeypatch.delenv("SWAYSOCK", raising=False)
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "xdg-runtime"))
+
+
+@pytest.fixture
+def short_tmp():
+    """A directory with a short path, for tests that bind a unix socket.
+
+    pytest's ``tmp_path`` is long on macOS (``/private/var/folders/...``) and a
+    ``sockaddr_un`` holds only 104 bytes there, so binding under it fails with
+    "AF_UNIX path too long".
+    """
+    path = Path(tempfile.mkdtemp(prefix="lh", dir="/tmp"))
+    yield path
+    shutil.rmtree(path, ignore_errors=True)

@@ -83,9 +83,9 @@ def test_no_swaysock_is_inactive_without_error(tmp_path, monkeypatch):
     assert states[0][0] == "inactive"
 
 
-def test_unreachable_socket_retries_then_stops_cleanly(tmp_path):
+def test_unreachable_socket_retries_then_stops_cleanly(short_tmp):
     states = []
-    obs = SwayObserver(ObserveWriter("sway", tmp_path, "i"), socket_path=str(tmp_path / "none.sock"),
+    obs = SwayObserver(ObserveWriter("sway", short_tmp, "i"), socket_path=str(short_tmp / "none.sock"),
                        backoff=(0.01, 0.02), on_state=lambda *a: states.append(a))
     stop = threading.Event()
     t = threading.Thread(target=obs.run, args=(stop,))
@@ -99,8 +99,8 @@ def test_unreachable_socket_retries_then_stops_cleanly(tmp_path):
     assert not t.is_alive() and states[0][0] == "retrying"
 
 
-def test_full_session_against_a_fake_sway(tmp_path):
-    path = str(tmp_path / "s.sock")
+def test_full_session_against_a_fake_sway(short_tmp):
+    path = str(short_tmp / "s.sock")
     srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     srv.bind(path)
     srv.listen(1)
@@ -117,7 +117,7 @@ def test_full_session_against_a_fake_sway(tmp_path):
         conn.close()
 
     threading.Thread(target=server, daemon=True).start()
-    w = ObserveWriter("sway", tmp_path / "rec", "inst")
+    w = ObserveWriter("sway", short_tmp / "rec", "inst")
     obs = SwayObserver(w, socket_path=path, backoff=(0.01, 0.02))
     stop = threading.Event()
     t = threading.Thread(target=obs.run, args=(stop,))
@@ -130,7 +130,7 @@ def test_full_session_against_a_fake_sway(tmp_path):
     t.join(3)
     w.close()
     srv.close()
-    events, _ = read_log(next((tmp_path / "rec").rglob("*.jsonl")))
+    events, _ = read_log(next((short_tmp / "rec").rglob("*.jsonl")))
     kinds = [(e["t"], e.get("workspace"), e.get("app_id")) for e in events]
     assert ("window_focus", "5", "foot") in kinds and ("workspace_focus", "6", None) in kinds
     assert all("title" not in e and "secret" not in json.dumps(e) for e in events)
@@ -146,25 +146,25 @@ def _make_sock(path):
     return srv
 
 
-def test_discover_prefers_a_live_swaysock(tmp_path, monkeypatch):
+def test_discover_prefers_a_live_swaysock(short_tmp, monkeypatch):
     from lhassa.observe.sway import discover_socket
 
-    sock = tmp_path / "pinned.sock"
+    sock = short_tmp / "pinned.sock"
     srv = _make_sock(sock)
     monkeypatch.setenv("SWAYSOCK", str(sock))
     assert discover_socket() == str(sock)
     srv.close()
 
 
-def test_discover_falls_back_to_the_newest_socket_in_the_runtime_dir(tmp_path, monkeypatch):
+def test_discover_falls_back_to_the_newest_socket_in_the_runtime_dir(short_tmp, monkeypatch):
     import os
 
     from lhassa.observe.sway import discover_socket
 
-    runtime = tmp_path / "rt"
+    runtime = short_tmp / "rt"
     runtime.mkdir()
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(runtime))
-    monkeypatch.setenv("SWAYSOCK", str(tmp_path / "stale-after-a-restart.sock"))  # does not exist
+    monkeypatch.setenv("SWAYSOCK", str(short_tmp / "stale-after-a-restart.sock"))  # does not exist
     old = _make_sock(runtime / "sway-ipc.1000.111.sock")
     new = _make_sock(runtime / "sway-ipc.1000.222.sock")
     os.utime(runtime / "sway-ipc.1000.111.sock", (1, 1))
@@ -181,9 +181,9 @@ def test_discover_finds_nothing_without_a_socket(tmp_path, monkeypatch):
     assert discover_socket() == ""
 
 
-def test_with_rediscover_the_observer_waits_for_the_socket_and_stops_on_request(tmp_path):
+def test_with_rediscover_the_observer_waits_for_the_socket_and_stops_on_request(short_tmp):
     states = []
-    obs = SwayObserver(ObserveWriter("sway", tmp_path, "i"), rediscover=0.02,
+    obs = SwayObserver(ObserveWriter("sway", short_tmp, "i"), rediscover=0.02,
                        on_state=lambda *a: states.append(a))
     stop = threading.Event()
     t = threading.Thread(target=obs.run, args=(stop,))

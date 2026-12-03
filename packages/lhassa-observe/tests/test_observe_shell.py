@@ -70,8 +70,8 @@ def test_prepare_dir_refuses_a_non_private_dir(tmp_path):
 
 
 @pytest.fixture
-def receiver(tmp_path):
-    d = tmp_path / "rt"
+def receiver(tmp_path, short_tmp):
+    d = short_tmp / "rt"
     w = ObserveWriter("shell", tmp_path / "rec", "inst")
     states = []
     obs = ShellObserver(w, directory=d, on_state=lambda *a: states.append(a))
@@ -126,8 +126,8 @@ def test_never_keep_cwd_is_withheld(receiver, tmp_path, monkeypatch):
     assert ev["cwd"] == "<withheld>" and ev["withheld"] and ev["cmd"] == "ls"
 
 
-def test_receiver_cleans_up_on_stop(tmp_path):
-    d = tmp_path / "rt2"
+def test_receiver_cleans_up_on_stop(tmp_path, short_tmp):
+    d = short_tmp / "rt2"
     obs = ShellObserver(ObserveWriter("shell", tmp_path / "rec", "i"), directory=d)
     stop = threading.Event()
     t = threading.Thread(target=obs.run, args=(stop,))
@@ -239,3 +239,30 @@ def test_the_hook_still_sends_with_a_fresh_stamp_and_with_an_old_style_pid_file(
     _run_hook(d, "false")
     _wait(w, 1)
     assert [e["cmd"] for e in _events(tmp_path)] == ["false"]
+
+
+def test_a_long_directory_degrades_to_fifo_only_instead_of_failing(tmp_path):
+    d = tmp_path / ("x" * 90) / "runtime"  # the socket path would exceed the unix limit
+    d.parent.mkdir()
+    states = []
+    w = ObserveWriter("shell", tmp_path / "rec", "inst")
+    obs = ShellObserver(w, directory=d, on_state=lambda *a: states.append(a))
+    stop = threading.Event()
+    t = threading.Thread(target=obs.run, args=(stop,))
+    t.start()
+    for _ in range(300):
+        if states and (d / "shell.fifo").exists():
+            break
+        time.sleep(0.01)
+    try:
+        assert states[0][0] == "active" and "FIFO only" in states[0][1]
+        assert not (d / "shell.sock").exists()
+        fd = os.open(d / "shell.fifo", os.O_WRONLY | os.O_NONBLOCK)
+        os.write(fd, rec(tok="ls"))
+        os.close(fd)
+        _wait(w, 1)
+        assert [e["cmd"] for e in _events(tmp_path)] == ["ls"]
+    finally:
+        stop.set()
+        t.join(3)
+        w.close()

@@ -303,7 +303,7 @@ def test_stop_removes_json(tmp_path):
 def test_titles_and_paths_never_reach_log_or_json(tmp_path):
     clock = Clock()
     obs, w, conf, out = make_obs(tmp_path, clock)
-    secret = "/home/w/.ssh/id_ed25519 passwords.kdbx"
+    secret = "/home/owner/.ssh/id_ed25519 passwords.kdbx"
     obs.on_focus("window_focus", {"app_id": "code", "title": secret, "workspace": secret})
     obs.on_focus("window_focus", {"app_id": f"weird-{secret}"})
     obs.on_sample(sample(cpu=20.0))

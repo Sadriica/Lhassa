@@ -637,7 +637,8 @@ def test_open_target_by_the_first_thing_that_needs_you(kinds, expected):
     assert wb.open_target({"health_failing": ["disk"]}) == ("section", "fleet")
 
 
-def test_a_push_with_findings_is_shown_not_sent_to_an_empty_approvals_page(tmp_path):
+def test_a_push_with_findings_is_shown_not_sent_to_an_empty_approvals_page(tmp_path, monkeypatch):
+    with_tools(monkeypatch)  # CI runners have no dunstify or notify-send
     path = tmp_path / "waybar.json"
     path.write_text(json.dumps({**state(), **_items("push")}))
     opened, notified = [], []
