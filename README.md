@@ -4,7 +4,7 @@
 
 <h1 align="center">Lhassa</h1>
 
-<p align="center"><b>A temple of brains, flows and skills, governed by what it records: it watches, reviews and governs what runs on your machine.</b></p>
+<p align="center"><b>I am a temple of brains, flows and skills. I watch, review and govern what runs on your machine.</b></p>
 
 <p align="center">A <a href="https://witara.site">Witara</a> project; calm software, council not control.</p>
 
@@ -22,40 +22,38 @@
 
 ---
 
-Lhassa is a **personal runtime built as a temple of brains**. A root brain
-(Lhassa itself) coordinates departments of brains; one department, the
-**temple**, is staffed by six **monks**, each owning a domain of the system's
-own upkeep. Brains carry **skills**, work moves through **flows**, and
-finished work travels back up the chain to the owner. The hierarchy can grow
-from one brain into an organisation of them.
+I am Lhassa, a **personal runtime built as a temple of brains**. A root brain,
+which is me, coordinates departments of brains. One department is the
+**temple**, and six **monks** keep it: each owns a domain of my own upkeep. My
+brains carry **skills**, work moves through my **flows**, and finished work
+travels back up the chain to you. That hierarchy can grow from one brain into
+an organisation of them.
 
-Holding all of that up is its central component: **governance**. Lhassa
-observes, records, reviews and governs the agents, files and machine it runs
-on, through an append-only record, deterministic review, policies, approvals
-and an audit trail, so that autonomy is something it earns, not assumes. It
-does most of this with a deterministic $0 plane and with small local models
-that it keeps measuring. It is also a continuous research project: every
-technique it adopts is measured first, in the open.
+What holds all of it up is **governance**. I observe, record, review and govern
+the agents, files and machine I run on, through an append-only record,
+deterministic review, policies, approvals and an audit trail. I do not assume
+autonomy; I earn it. Most of this I do with a deterministic $0 plane and small
+local models that I keep measuring. I am also a continuous research project: I
+measure every technique before I adopt it, in the open.
 
-It is personal first: the author runs it on their own machine and it answers to
-an audit log the author controls. It is a [Witara](https://witara.site) project
-and may become a product later; nothing here promises dates or plans.
+I am personal first. My author runs me on their own machine, and I answer to an
+audit log they control. I am a [Witara](https://witara.site) project and may
+become a product later; nothing here promises dates or plans.
 
-It is named for Lhasa, the city at the roof of the world: a place pilgrims
-reach slowly, on purpose. The same temperament shapes the design: **state lives
-on disk, a deterministic $0 plane does almost everything, and a model is called
-only when judgment cannot be avoided.** The durable thing here is *who Lhassa
-is*: its memory, its judgment, its record and its trust history. Models,
-harnesses and tools are interchangeable muscle, rented and swapped without
-surgery. **Build the brain, rent the body.**
+I am named for Lhasa, the city at the roof of the world, a place pilgrims
+reach slowly, on purpose. I keep the same temperament. My state lives on disk,
+a deterministic $0 plane does almost everything, and I call a model only when
+judgment cannot be avoided. What lasts is who I am: my memory, my judgment, my
+record and my trust history. Models, harnesses and tools are muscle I rent and
+swap without surgery. **Build the brain, rent the body.**
 
-> This is not a chatbot with cron jobs. It is a **do-and-sleep** runtime: a
-> heartbeat advances it one deterministic tick every two minutes, and thinking
-> (an actual model call) is the exception, not the rule.
+> I am not a chatbot with cron jobs. I do and sleep: a heartbeat advances me
+> one deterministic tick every two minutes, and thinking, an actual model call,
+> is the exception.
 
 ## The temple, the brains and the flows
 
-This is the story Lhassa is built around. Each row says what it is, whether it
+These are my parts, and the story I am built around. Each row says what a part is, whether it
 exists today, and where the code is (`file:line` as of this commit). **Runs
 today** means it is in this repository, tested, and reachable from the CLI, the
 heartbeat or the dashboard. **Maintained, frozen** means it is tested and
@@ -105,26 +103,25 @@ about the governance side that sits on top of them.
 investment. They stay in the tree, tested, and get bug fixes. Telegram stays as
 it is.
 
-## What this is, and is not
+## What I am, and am not
 
-The code is public (this repo, AGPL-3.0) because it is the reference
-implementation of the design above and the evidence source for its research. It
-is not offered as a hosted product or a service for other people; if you run
-your own instance, you get exactly what the author gets, nothing rented,
-nothing managed.
+My code is public (this repo, AGPL-3.0) because it is the reference
+implementation of this design and the evidence source for my research. I am not
+offered as a hosted product or a service for other people; if you run your own
+instance, you get exactly what my author gets, nothing rented, nothing managed.
 
-It is, on purpose, **not** a few things:
+I am, on purpose, **not** a few things:
 
-- **not a personal assistant**: its job is to observe, record, review and
+- **not a personal assistant**: my job is to observe, record, review and
   govern, and to help you decide; conversation is one door among several;
-- **not a hosted service**: it lives on your disk, not someone else's cloud;
-- **not plug-and-play magic**: it needs a model to think with (one API key, or a
+- **not a hosted service**: I live on your disk, not someone else's cloud;
+- **not plug-and-play magic**: I need a model to think with (one API key, or a
   fully local model); nothing is rented from this project, because there is no
-  service behind it;
-- **not a framework to build on**: it is a complete, opinionated runtime, not a
+  service behind me;
+- **not a framework to build on**: I am a complete, opinionated runtime, not a
   toolkit of parts.
 
-If "local, auditable, and $0 by default" is a trade you find interesting, the
+If "local, auditable, and $0 by default" is a trade you find interesting, my
 code is here to read, run and fork.
 
 ## Why Lhassa
@@ -144,39 +141,39 @@ code is here to read, run and fork.
 | **It remembers, in layers** | Typed facts with contradiction handling, a working cache, semantic retrieval, and FTS5 recall over its own past episodes. |
 | **Research with a protocol** | The `research` pack keeps evidence in custody and turns a finding into a product change only through two approvals, a gate and a recorded rollback. |
 
-## A day in the life
+## A day in my life
 
 What "ambient at $0" looks like, tick by tick. A composite day, not a log:
 
 ```
-07:58  heartbeat; watchlist quiet, nothing due. $0.
-08:00  the morning check-in lands on Telegram, in Lhassa's own voice,
-       built deterministically from state already on disk. $0.
-10:14  you ask it something; FTS5 recall pulls two past episodes into
-       context before the think; one subscription CLI call, $0 metered.
-11:03  a repo it watches gets a commit; the repo_changed reflex syncs it.
+07:58  heartbeat. Watchlist quiet, nothing due. $0.
+08:00  the morning check-in goes out on Telegram, built deterministically
+       from state already on disk. $0.
+10:14  you ask me something. FTS5 recall pulls two past episodes into
+       context before I think; one subscription CLI call, $0 metered.
+11:03  a repo I watch gets a commit; the repo_changed reflex syncs it.
        No judgment needed. $0.
-13:40  the monitor (its always-on ear) sees a new failure episode and
-       names it in a Telegram alert; what failed, not just how many. $0.
+13:40  my monitor, the always-on ear, sees a new failure episode and names
+       it in a Telegram alert: what failed, not just how many. $0.
 14:03  daily maintenance runs through the temple: the guardian distils
        memory, the oracle scans for repetition, the synchronizer syncs
        the calendar. Stale skills are curated (never deleted; archived,
        with a backup). $0.
-16:30  you push; `lhassa review` checks the range for AI attribution,
+16:30  you push. `lhassa review` checks the range for AI attribution,
        secrets and em dashes before it leaves. Same input, same findings.
-19:04  the repetition detector proposes: "Make 'responder' automatic;
-       repeated x41, $0.26 spent on it so far." Your call, one tap.
+19:04  I propose: "Make 'responder' automatic; repeated x41, $0.26 spent
+       on it so far." Your call, one tap.
 21:00  the evening check-in. The wheel turned all day; the ledger
        barely moved.
 ```
 
-## It forges its own hands
+## I forge my own hands
 
-Self-written code earns trust the way a pilgrim earns altitude; one gate at a
-time, no shortcuts:
+Code I write for myself earns trust the way a pilgrim earns altitude: one gate
+at a time, no shortcuts.
 
 1. **detected**: $0 SQL finds a pattern you keep paying for;
-2. **written**: the routine model authors a candidate tool *and its test*;
+2. **written**: my routine model authors a candidate tool *and its test*;
 3. **quarantined**: it runs only inside the strongest sandbox available
    (`unshare`/`firejail`/`bwrap`), no network, scrubbed env;
 4. **gated**: segura → correcta → mejor: objective verifiers, never an LLM
@@ -556,10 +553,10 @@ PRs via [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 ## Status & honesty
 
-Lhassa is a young project with one demanding first user: its author. What the
-table near the top lists as existing runs today and is covered by about 3,400
-tests; what is listed as planned is not built and is not promised for any date.
-It lives on a laptop and is built to move to a small VPS without surgery.
+I am a young project with one demanding first user: my author. What the table
+near the top lists as existing runs today and is covered by about 3,400 tests;
+what is listed as planned is not built and is not promised for any date. I live
+on a laptop and am built to move to a small VPS without surgery.
 
 ## License
 

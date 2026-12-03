@@ -4,7 +4,7 @@
 
 <h1 align="center">Lhassa</h1>
 
-<p align="center"><b>Un templo de cerebros, flows y skills, gobernado por lo que registra: observa, revisa y gobierna lo que corre en tu máquina.</b></p>
+<p align="center"><b>Soy un templo de cerebros, flows y skills. Observo, reviso y gobierno lo que corre en tu máquina.</b></p>
 
 <p align="center">Un proyecto de <a href="https://witara.site">Witara</a>; software calmado, consejo no control.</p>
 
@@ -17,42 +17,41 @@
 
 ---
 
-Lhassa es un **runtime personal construido como un templo de cerebros**. Un
-cerebro raíz (la propia Lhassa) coordina departamentos de cerebros; uno de
-ellos, el **templo**, está habitado por seis **monjes**, cada uno dueño de un
-dominio del mantenimiento del propio sistema. Los cerebros llevan **skills**,
-el trabajo avanza por **flows**, y el trabajo terminado vuelve hacia arriba por
-la cadena hasta su dueño. La jerarquía puede crecer de un cerebro a una
-organización de ellos.
+Soy Lhassa, un **runtime personal construido como un templo de cerebros**. Un
+cerebro raíz, que soy yo, coordina departamentos de cerebros. Uno de ellos es el
+**templo**, y lo cuidan seis **monjes**: cada uno es dueño de un dominio de mi
+propio mantenimiento. Mis cerebros llevan **skills**, el trabajo avanza por mis
+**flows**, y el trabajo terminado vuelve hacia arriba por la cadena hasta ti.
+Esa jerarquía puede crecer de un cerebro a una organización de ellos.
 
-Lo que sostiene todo eso es su componente central: el **gobierno**. Lhassa
-observa, registra, revisa y gobierna los agentes, los archivos y la máquina
-donde corre, con un registro append-only, revisión determinista, políticas,
-aprobaciones y una pista de auditoría, de modo que la autonomía es algo que se
-gana y no que se supone. Lo hace sobre todo con un plano determinista de $0 y
-con modelos locales pequeños que sigue midiendo. También es un proyecto de
-investigación continua: cada técnica que adopta se mide antes, a la vista.
+Lo que sostiene todo eso es el **gobierno**. Observo, registro, reviso y
+gobierno los agentes, los archivos y la máquina donde corro, con un registro
+append-only, revisión determinista, políticas, aprobaciones y una pista de
+auditoría. No doy la autonomía por supuesta; me la gano. Casi todo lo hago con
+un plano determinista de $0 y con modelos locales pequeños que sigo midiendo.
+También soy un proyecto de investigación continua: mido cada técnica antes de
+adoptarla, a la vista.
 
-Es personal primero: el autor lo corre en su propia máquina y responde a un
-registro de auditoría que el autor controla. Es un proyecto de
+Soy personal primero. Mi autor me corre en su propia máquina y respondo a un
+registro de auditoría que queda bajo su control. Soy un proyecto de
 [Witara](https://witara.site) y podría llegar a ser un producto más adelante;
 nada aquí promete fechas ni planes.
 
-Lleva el nombre de Lhasa, la ciudad en el techo del mundo: un lugar al que los
-peregrinos llegan despacio, a propósito. El mismo temperamento da forma al
-diseño: **el estado vive en disco, un plano determinista de $0 hace casi todo, y
-solo se llama a un modelo cuando el juicio no se puede evitar.** Lo que dura es
-*quién es Lhassa*: su memoria, su criterio, su registro y su historial de
-confianza. Los modelos, harnesses y herramientas son músculo intercambiable,
-alquilado y cambiado sin cirugía. **Construye el cerebro, alquila el cuerpo.**
+Me llamo así por Lhasa, la ciudad en el techo del mundo, un lugar al que los
+peregrinos llegan despacio, a propósito. Conservo ese temperamento. Mi estado
+vive en disco, un plano determinista de $0 hace casi todo, y solo llamo a un
+modelo cuando el juicio no se puede evitar. Lo que dura es quién soy: mi
+memoria, mi criterio, mi registro y mi historial de confianza. Los modelos,
+harnesses y herramientas son músculo que alquilo y cambio sin cirugía.
+**Construye el cerebro, alquila el cuerpo.**
 
-> Esto no es un chatbot con cron jobs. Es un runtime **hace-y-duerme**: un
-> heartbeat lo avanza un tick determinista cada dos minutos, y pensar (una
-> llamada real a un modelo) es la excepción, no la regla.
+> No soy un chatbot con cron jobs. Hago y duermo: un heartbeat me avanza un tick
+> determinista cada dos minutos, y pensar, una llamada real a un modelo, es la
+> excepción.
 
 ## El templo, los cerebros y los flows
 
-Esta es la historia alrededor de la cual se construye Lhassa. Cada fila dice
+Estas son mis partes y la historia alrededor de la cual me construyo. Cada fila dice
 qué es, si existe hoy y dónde está el código (`archivo:línea` en este commit).
 **Corre hoy** significa que está en este repositorio, con tests, y se alcanza
 desde la CLI, el heartbeat o el dashboard. **Mantenido, congelado** significa
@@ -103,26 +102,26 @@ apoya en ellos.
 reciben inversión nueva. Siguen en el árbol, con tests y correcciones de
 errores. Telegram se queda como está.
 
-## Qué es y qué no es
+## Qué soy y qué no soy
 
-El código es público (este repo, AGPL-3.0) porque es la implementación de
-referencia del diseño de arriba y la fuente de evidencia de su investigación.
-No se ofrece como producto hospedado ni como servicio para otras personas; si
-corres tu propia instancia, obtienes exactamente lo mismo que tiene el autor,
-nada alquilado, nada gestionado.
+Mi código es público (este repo, AGPL-3.0) porque es la implementación de
+referencia de este diseño y la fuente de evidencia de mi investigación. No me
+ofrezco como producto hospedado ni como servicio para otras personas; si corres
+tu propia instancia, obtienes exactamente lo mismo que tiene mi autor, nada
+alquilado, nada gestionado.
 
-A propósito, **no** es varias cosas:
+A propósito, **no** soy varias cosas:
 
-- **no es un asistente personal**: su trabajo es observar, registrar, revisar y
-  gobernar, y ayudarte a decidir; la conversación es una puerta entre varias;
-- **no es un servicio hospedado**: vive en tu disco, no en la nube de otro;
-- **no es magia lista-para-usar**: necesita un modelo con el que pensar (una
+- **no soy un asistente personal**: mi trabajo es observar, registrar, revisar
+  y gobernar, y ayudarte a decidir; la conversación es una puerta entre varias;
+- **no soy un servicio hospedado**: vivo en tu disco, no en la nube de otro;
+- **no soy magia lista-para-usar**: necesito un modelo con el que pensar (una
   llave de API, o un modelo 100% local); nada se alquila desde este proyecto,
-  porque no hay un servicio detrás;
-- **no es un framework para construir encima**: es un runtime completo y
+  porque no hay un servicio detrás de mí;
+- **no soy un framework para construir encima**: soy un runtime completo y
   opinionado, no un kit de piezas.
 
-Si "local, auditable y $0 por defecto" es un trato que te interesa, el código
+Si "local, auditable y $0 por defecto" es un trato que te interesa, mi código
 está aquí para leerlo, correrlo o bifurcarlo.
 
 ## Por qué Lhassa
@@ -142,40 +141,40 @@ está aquí para leerlo, correrlo o bifurcarlo.
 | **Recuerda, por capas** | Hechos tipados con manejo de contradicciones, un caché de trabajo, recuperación semántica y recall FTS5 sobre sus propios episodios. |
 | **Investigación con protocolo** | El pack `research` guarda la evidencia en custodia y solo convierte un hallazgo en cambio de producto con dos aprobaciones, una puerta y un rollback registrado. |
 
-## Un día en la vida
+## Un día en mi vida
 
 Cómo se ve lo "ambiental a $0", tick a tick. Un día compuesto, no un log:
 
 ```
-07:58  heartbeat; watchlist tranquila, nada pendiente. $0.
-08:00  el check-in de la mañana llega por Telegram, con la voz propia de
-       Lhassa, armado de forma determinista con el estado ya en disco. $0.
-10:14  le preguntas algo; el recall FTS5 trae dos episodios pasados al
-       contexto antes del think; una llamada a CLI de suscripción, $0 medido.
-11:03  un repo que vigila recibe un commit; el reflejo repo_changed lo
+07:58  heartbeat. Watchlist tranquila, nada pendiente. $0.
+08:00  sale el check-in de la mañana por Telegram, armado de forma
+       determinista con el estado ya en disco. $0.
+10:14  me preguntas algo. El recall FTS5 trae dos episodios pasados al
+       contexto antes de pensar; una llamada a CLI de suscripción, $0 medido.
+11:03  un repo que vigilo recibe un commit; el reflejo repo_changed lo
        sincroniza. Sin criterio de por medio. $0.
-13:40  el monitor (su oído siempre encendido) ve un episodio de fallo nuevo
-       y lo nombra en una alerta de Telegram; qué falló, no solo cuántos. $0.
+13:40  mi monitor, el oído siempre encendido, ve un episodio de fallo nuevo
+       y lo nombra en una alerta de Telegram: qué falló, no solo cuántos. $0.
 14:03  el mantenimiento diario corre por el templo: el guardian destila la
        memoria, el oracle busca repetición, el synchronizer sincroniza el
        calendario. Las skills viejas se curan (nunca se borran; se
        archivan, con copia). $0.
-16:30  haces push; `lhassa review` revisa el rango en busca de atribución
+16:30  haces push. `lhassa review` revisa el rango en busca de atribución
        de IA, secretos y em dashes antes de que salga. Misma entrada,
        mismos hallazgos.
-19:04  el detector de repetición propone: "Automatiza 'responder'; repetido
-       x41, $0.26 gastados en eso hasta ahora." Tu decisión, un toque.
+19:04  propongo: "Automatiza 'responder'; repetido x41, $0.26 gastados en
+       eso hasta ahora." Tu decisión, un toque.
 21:00  el check-in de la noche. La rueda giró todo el día; el ledger
        casi no se movió.
 ```
 
-## Se forja sus propias manos
+## Me forjo mis propias manos
 
-El código auto-escrito se gana la confianza como un peregrino gana altitud;
-una puerta a la vez, sin atajos:
+El código que me escribo gana confianza como un peregrino gana altitud: una
+puerta a la vez, sin atajos:
 
 1. **detectado**: SQL a $0 encuentra un patrón que sigues pagando;
-2. **escrito**: el modelo rutinario redacta una herramienta candidata *y su test*;
+2. **escrito**: mi modelo rutinario redacta una herramienta candidata *y su test*;
 3. **en cuarentena**: corre solo dentro del sandbox más fuerte disponible
    (`unshare`/`firejail`/`bwrap`), sin red, con el entorno limpio;
 4. **con puertas**: segura → correcta → mejor: verificadores objetivos, nunca
@@ -393,11 +392,11 @@ hace fallar cualquier import que cruce capas. El mapa completo:
 
 ## Estado y honestidad
 
-Lhassa es un proyecto joven con un primer usuario exigente: su autor. Lo que la
-tabla del inicio lista como existente corre hoy y está cubierto por unos 3,400
+Soy un proyecto joven con un primer usuario exigente: mi autor. Lo que la tabla
+del inicio lista como existente corre hoy y está cubierto por unos 3,400
 tests; lo que lista como planificado no está construido y no se promete para
-ninguna fecha. Vive en una laptop y está construida para mudarse a un VPS
-pequeño sin cirugía.
+ninguna fecha. Vivo en una laptop y puedo mudarme a un VPS pequeño sin
+cirugía.
 
 ## Licencia
 
