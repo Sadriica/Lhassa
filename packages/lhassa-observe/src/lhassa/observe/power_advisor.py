@@ -80,6 +80,7 @@ class AdvisorSettings:
     performance_categories: tuple[str, ...] = ("ide", "terminal", "game")  # ... on AC with these
     idle_s: float = 600.0                # quiet this long: saver
     idle_cpu_pct: float = 10.0           # "quiet" means smoothed CPU below this
+    default_profile: str = "saver"       # normal use: what the first week of data showed the owner picks
     categories: Mapping[str, tuple[str, ...]] = field(default_factory=lambda: dict(DEFAULT_CATEGORIES))
 
 
@@ -106,8 +107,10 @@ def settings_from(raw: Any) -> AdvisorSettings:
     perf_t = base.performance_categories
     if isinstance(perf, list):
         perf_t = tuple(c for c in perf if c in CATEGORIES and c not in ("other", "unknown"))
+    default = raw.get("default_profile")
     return replace(
         base,
+        default_profile=default if default in PROFILES else base.default_profile,
         tick_s=_num(raw.get("tick"), base.tick_s, 5.0, 300.0),
         hysteresis_s=_num(raw.get("hysteresis_s"), base.hysteresis_s, 0.0, 7200.0),
         battery_low_pct=_num(raw.get("battery_low_pct"), base.battery_low_pct, 5.0, 80.0),
@@ -286,7 +289,7 @@ class PowerAdvisor:
             and self.category in s.performance_categories
         ):
             return "performance", [f"sustained load {cpu:.0f}% for {s.load_window_s / 60:.0f} min on AC in {self.category}"], False
-        return "balanced", ["normal use"], False
+        return s.default_profile, ["normal use"], False
 
     # ----- the step ---------------------------------------------------------
 

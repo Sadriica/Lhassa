@@ -164,7 +164,19 @@ default table can be extended per category in `power_advisor.categories`.
 | `saver` | battery below 30 % and not on AC | 10 min |
 | `saver` | idle 10 min: smoothed CPU under 10 % and, with sway, no focus change | 10 min |
 | `performance` | smoothed CPU above 70 % over 2 min, on AC (or no battery info), package under 85 C, focused app is `ide`, `terminal` or `game` | 10 min |
-| `balanced` | anything else | 10 min |
+| `saver` | anything else (normal use; the `default_profile` setting, `saver` unless you change it) | 10 min |
+
+**Why the normal-use proposal is `saver`, not `balanced`.** The first week of
+measurement (7 days, 181 events) showed the owner chose `saver` for 12h38m,
+`balanced` for 7h03m and `performance` for 3h48m, and that the `balanced`
+proposals for "normal use" drew as many disagreements as agreements (of 8 such
+proposals the owner agreed 4 times, moved to `saver` 3 times and to `performance`
+once). A default the owner keeps overriding is a poor default, so normal use now
+proposes `saver`, and `performance` is still proposed under sustained load on AC.
+The change is to what is *proposed*; the advisor still never changes the profile.
+Set `"default_profile": "balanced"` (or `"performance"`) in the `power_advisor`
+section to restore the old behaviour. The measurement continues for another week
+under the new rule so the report can show whether agreement improves.
 
 Hysteresis: a proposal that differs from the current one is adopted only after it
 has held, unbroken, for ten minutes; the thermal and critical-battery cases are

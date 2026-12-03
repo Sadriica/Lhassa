@@ -21,6 +21,9 @@ from lhassa.observe.writer import ObserveWriter
 from lhassa.record import read_log
 
 S = AdvisorSettings()
+# The rule tests below pin the rules themselves, so they run with the old balanced default;
+# the new shipped default (saver) has its own tests at the end of the file.
+B = AdvisorSettings(default_profile="balanced")
 T0 = 1_800_000_000.0
 
 
@@ -63,8 +66,8 @@ def test_settings_from_extends_and_clamps():
 
 # ---- rules ----------------------------------------------------------------
 
-def test_default_is_balanced_with_reason():
-    adv = PowerAdvisor()
+def test_configured_balanced_default_is_proposed_with_reason():
+    adv = PowerAdvisor(B)
     ev = adv.step(T0, sample(), "balanced")
     d = decisions(ev)[0]
     assert d["suggested"] == "balanced" and d["previous"] is None and d["reasons"] == ["normal use"]
@@ -72,7 +75,7 @@ def test_default_is_balanced_with_reason():
 
 
 def test_battery_low_saver_after_hysteresis_and_reason():
-    adv = PowerAdvisor()
+    adv = PowerAdvisor(B)
     adv.step(T0, sample(bat=80, ac=False, cpu=40), "balanced")
     ev, _ = run(adv, 300, start=30, bat=24, ac=False, cpu=40)
     assert not decisions(ev) and adv.suggested == "balanced"  # not yet: 10 min hysteresis
@@ -82,13 +85,13 @@ def test_battery_low_saver_after_hysteresis_and_reason():
 
 
 def test_battery_low_on_ac_is_not_saver():
-    adv = PowerAdvisor()
+    adv = PowerAdvisor(B)
     ev, _ = run(adv, 900, bat=10, ac=True, cpu=40)
     assert adv.suggested == "balanced"
 
 
 def test_battery_critical_is_immediate():
-    adv = PowerAdvisor()
+    adv = PowerAdvisor(B)
     adv.step(T0, sample(cpu=40), "balanced")
     ev = adv.step(T0 + 30, sample(bat=12, ac=False, cpu=40), "balanced")
     d = decisions(ev)[0]
@@ -96,7 +99,7 @@ def test_battery_critical_is_immediate():
 
 
 def test_thermal_relief_sustained_and_immediate():
-    adv = PowerAdvisor()
+    adv = PowerAdvisor(B)
     ev, _ = run(adv, 30, temp=92.0, cpu=40)  # 2 samples: not yet covered for 60 s
     assert adv.suggested == "balanced"
     ev, _ = run(adv, 60, start=60, temp=92.0, cpu=40)
@@ -105,14 +108,14 @@ def test_thermal_relief_sustained_and_immediate():
 
 
 def test_single_hot_spike_is_not_thermal():
-    adv = PowerAdvisor()
+    adv = PowerAdvisor(B)
     run(adv, 120, temp=60.0, cpu=40)
     adv.step(T0 + 150, sample(temp=97.0, cpu=40), "balanced")
     assert adv.suggested == "balanced"
 
 
 def test_idle_saver_after_ten_minutes_and_hysteresis():
-    adv = PowerAdvisor()
+    adv = PowerAdvisor(B)
     ev, _ = run(adv, 600, cpu=2.0)
     assert adv.suggested == "balanced"  # idle reached only at 10 min, then 10 more of hysteresis
     ev, _ = run(adv, 700, start=630, cpu=2.0)
@@ -121,7 +124,7 @@ def test_idle_saver_after_ten_minutes_and_hysteresis():
 
 
 def test_focus_change_breaks_idle_when_sway_is_seen():
-    adv = PowerAdvisor()
+    adv = PowerAdvisor(B)
     adv.on_focus(T0, "firefox")
     run(adv, 1200, cpu=2.0)
     adv.on_focus(T0 + 1190, "foot")
@@ -129,7 +132,7 @@ def test_focus_change_breaks_idle_when_sway_is_seen():
 
 
 def test_sustained_load_in_ide_on_ac_is_performance():
-    adv = PowerAdvisor()
+    adv = PowerAdvisor(B)
     adv.on_focus(T0, "code")
     run(adv, 60, cpu=85.0, temp=70.0)
     assert adv.suggested == "balanced"  # window not yet covered, and hysteresis
@@ -146,7 +149,7 @@ def test_sustained_load_in_ide_on_ac_is_performance():
     ({"cpu": 60.0}, "code"),            # below threshold
 ])
 def test_performance_needs_all_conditions(kw, app):
-    adv = PowerAdvisor()
+    adv = PowerAdvisor(B)
     if app:
         adv.on_focus(T0, app)
     args = {"cpu": 85.0, "temp": 70.0, "ac": True, **kw}
@@ -155,7 +158,7 @@ def test_performance_needs_all_conditions(kw, app):
 
 
 def test_hysteresis_holds_then_critical_bypasses():
-    adv = PowerAdvisor()
+    adv = PowerAdvisor(B)
     adv.on_focus(T0, "code")
     run(adv, 1500, cpu=85.0, temp=70.0)
     assert adv.suggested == "performance"
@@ -170,7 +173,7 @@ def test_hysteresis_holds_then_critical_bypasses():
 
 
 def test_flapping_candidate_resets_hysteresis():
-    adv = PowerAdvisor()
+    adv = PowerAdvisor(B)
     adv.step(T0, sample(cpu=40), "balanced")
     t = 30
     for i in range(40):  # alternates low/normal battery: never stable for 10 min
@@ -180,7 +183,7 @@ def test_flapping_candidate_resets_hysteresis():
 
 
 def test_no_ac_info_does_not_block_performance():
-    adv = PowerAdvisor()
+    adv = PowerAdvisor(B)
     adv.on_focus(T0, "foot")
     ev, _ = run(adv, 1500, cpu=90.0, temp=70.0, bat=None, ac=None)
     assert adv.suggested == "performance"
@@ -189,7 +192,7 @@ def test_no_ac_info_does_not_block_performance():
 # ---- owner feedback -------------------------------------------------------
 
 def test_owner_change_agree_and_disagree():
-    adv = PowerAdvisor()
+    adv = PowerAdvisor(B)
     adv.step(T0, sample(), "balanced")  # baseline, suggestion balanced
     ev = adv.step(T0 + 30, sample(), "performance")
     o = [f for k, f in ev if k == "owner_power_change"][0]
@@ -202,7 +205,7 @@ def test_owner_change_agree_and_disagree():
 
 
 def test_first_reading_is_baseline_and_unknown_modes_ignored():
-    adv = PowerAdvisor()
+    adv = PowerAdvisor(B)
     ev = adv.step(T0, sample(), "saver")
     assert not [k for k, _ in ev if k == "owner_power_change"]
     assert not adv.step(T0 + 30, sample(), "")  # unreadable file: no event
@@ -234,7 +237,7 @@ def make_obs(tmp_path, clock, **kw):
     w = ObserveWriter("power", tmp_path / "rec", "i1", clock=clock)
     proc = tmp_path / "proc"
     proc.mkdir(exist_ok=True)
-    obs = PowerAdvisorObserver(w, kw.pop("settings", S), proc_root=proc, sys_root=tmp_path / "sys",
+    obs = PowerAdvisorObserver(w, kw.pop("settings", B), proc_root=proc, sys_root=tmp_path / "sys",
                                tlp_conf=conf, out_path=out, clock=clock)
     return obs, w, conf, out
 
@@ -454,3 +457,26 @@ def test_report_cli(tmp_path, monkeypatch):
     assert res.exit_code == 0 and json.loads(res.stdout)["events"] == 0
     res = CliRunner().invoke(observe_app, ["power", "report"])
     assert res.exit_code == 0 and "No power advisor events" in res.stdout
+
+
+# ---- the shipped default: saver for normal use -----------------------------
+
+def test_shipped_default_is_saver_for_normal_use():
+    adv = PowerAdvisor()
+    ev = adv.step(T0, sample(), "saver")
+    d = decisions(ev)[0]
+    assert S.default_profile == "saver"
+    assert d["suggested"] == "saver" and d["reasons"] == ["normal use"]
+
+
+def test_performance_still_wins_under_sustained_load_on_ac():
+    adv = PowerAdvisor()
+    adv.category = "ide"
+    run(adv, 900, mode="saver", cpu=95)
+    assert adv.suggested == "performance"
+
+
+def test_default_profile_setting_is_validated():
+    assert settings_from({"default_profile": "balanced"}).default_profile == "balanced"
+    assert settings_from({"default_profile": "turbo"}).default_profile == "saver"
+    assert settings_from({}).default_profile == "saver"
