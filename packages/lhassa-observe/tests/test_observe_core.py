@@ -17,7 +17,7 @@ DASH = chr(0x2014)
 
 
 def test_gate_withholds_paths_and_text_and_drops_on_error():
-    out = gate({"t": "x", "p": "/home/w/.ssh/id_rsa", "n": "cat ~/.ssh/id", "ok": "fine"}, paths=("p",))
+    out = gate({"t": "x", "p": os.path.expanduser("~/.ssh/id_rsa"), "n": "cat ~/.ssh/id", "ok": "fine"}, paths=("p",))
     assert out["p"] == out["n"] == "<withheld>" and out["ok"] == "fine" and out["withheld"]
 
     class Bad(str):

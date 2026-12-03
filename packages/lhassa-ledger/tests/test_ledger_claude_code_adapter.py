@@ -34,10 +34,10 @@ def test_a_tool_use_is_recorded(tmp_path):
     result = _run(
         {
             "session_id": "sess-1",
-            "cwd": "/home/w/project",
+            "cwd": "/home/owner/project",
             "hook_event_name": "PostToolUse",
             "tool_name": "Edit",
-            "tool_input": {"file_path": "/home/w/project/main.py"},
+            "tool_input": {"file_path": "/home/owner/project/main.py"},
             "tool_response": {"success": True},
         },
         db,
@@ -46,10 +46,10 @@ def test_a_tool_use_is_recorded(tmp_path):
     (event,) = list(Store(db).events())
     assert event.host == "claude-code"
     assert event.tool == "Edit"
-    assert event.target == "/home/w/project/main.py"
+    assert event.target == "/home/owner/project/main.py"
     assert event.outcome == "ok"
     assert event.cost_usd == 0.0          # the seat already paid for it
-    assert event.detail["cwd"] == "/home/w/project"
+    assert event.detail["cwd"] == "/home/owner/project"
 
 
 def test_a_bash_command_is_kept_as_the_target(tmp_path):

@@ -143,11 +143,11 @@ def test_read_scope_granted_with_no_roots_is_a_note_not_a_write():
 def test_commands_scope_with_repos_writes_setting_and_allowlist_env():
     effects = sc.plan_scope_effects(
         {"read": False, "commands": True, "network": True, "notify": False},
-        auto_sync_repos="/home/w/Code/lhassa",
+        auto_sync_repos="/home/owner/Code/lhassa",
         allowlist_repos="lhassa",
     )
     kinds = {(e.kind, e.key): e for e in effects}
-    assert kinds[("setting", "auto_sync_repos")].value == "/home/w/Code/lhassa"
+    assert kinds[("setting", "auto_sync_repos")].value == "/home/owner/Code/lhassa"
     assert kinds[("env", "LHASSA_ALLOWLIST_REPOS")].value == "lhassa"
 
 

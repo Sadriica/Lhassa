@@ -138,10 +138,10 @@ def test_describe_shows_the_path_being_approved():
         "tipo": "task",
         "payload": {
             "accion": "read_file",
-            "params": {"path": "/home/w/vault/diario.md"},
+            "params": {"path": "/home/owner/vault/diario.md"},
             "actor_id": "telegram",
         },
     }
     d = describe(row)
     assert "read_file" in d["title"]
-    assert "/home/w/vault/diario.md" in d["detail"]
+    assert "/home/owner/vault/diario.md" in d["detail"]
