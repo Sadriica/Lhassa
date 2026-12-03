@@ -4,7 +4,7 @@
 
 <h1 align="center">Lhassa</h1>
 
-<p align="center"><b>Un runtime personal que observa, registra y gobierna lo que corre en tu máquina.</b></p>
+<p align="center"><b>Un templo de cerebros, flows y skills, gobernado por lo que registra: observa, revisa y gobierna lo que corre en tu máquina.</b></p>
 
 <p align="center">Un proyecto de <a href="https://witara.site">Witara</a>; software calmado, consejo no control.</p>
 
@@ -17,10 +17,20 @@
 
 ---
 
-Lhassa es un **runtime de gobierno a nivel de sistema**. Observa, registra,
-revisa y gobierna los agentes, los archivos y la máquina donde corre; te ayuda
-a decidir y a actuar sobre lo que ve; y lo hace sobre todo con modelos locales
-pequeños que sigue midiendo y mejorando. También es un proyecto de
+Lhassa es un **runtime personal construido como un templo de cerebros**. Un
+cerebro raíz (la propia Lhassa) coordina departamentos de cerebros; uno de
+ellos, el **templo**, está habitado por seis **monjes**, cada uno dueño de un
+dominio del mantenimiento del propio sistema. Los cerebros llevan **skills**,
+el trabajo avanza por **flows**, y el trabajo terminado vuelve hacia arriba por
+la cadena hasta su dueño. La jerarquía puede crecer de un cerebro a una
+organización de ellos.
+
+Lo que sostiene todo eso es su componente central: el **gobierno**. Lhassa
+observa, registra, revisa y gobierna los agentes, los archivos y la máquina
+donde corre, con un registro append-only, revisión determinista, políticas,
+aprobaciones y una pista de auditoría, de modo que la autonomía es algo que se
+gana y no que se supone. Lo hace sobre todo con un plano determinista de $0 y
+con modelos locales pequeños que sigue midiendo. También es un proyecto de
 investigación continua: cada técnica que adopta se mide antes, a la vista.
 
 Es personal primero: el autor lo corre en su propia máquina y responde a un
@@ -31,19 +41,47 @@ nada aquí promete fechas ni planes.
 Lleva el nombre de Lhasa, la ciudad en el techo del mundo: un lugar al que los
 peregrinos llegan despacio, a propósito. El mismo temperamento da forma al
 diseño: **el estado vive en disco, un plano determinista de $0 hace casi todo, y
-solo se llama a un modelo cuando el juicio no se puede evitar.** Los modelos,
-harnesses y herramientas son piezas intercambiables; lo que dura es el
-registro, las políticas y el historial de confianza.
+solo se llama a un modelo cuando el juicio no se puede evitar.** Lo que dura es
+*quién es Lhassa*: su memoria, su criterio, su registro y su historial de
+confianza. Los modelos, harnesses y herramientas son músculo intercambiable,
+alquilado y cambiado sin cirugía. **Construye el cerebro, alquila el cuerpo.**
 
 > Esto no es un chatbot con cron jobs. Es un runtime **hace-y-duerme**: un
 > heartbeat lo avanza un tick determinista cada dos minutos, y pensar (una
 > llamada real a un modelo) es la excepción, no la regla.
 
+## El templo, los cerebros y los flows
+
+Esta es la historia alrededor de la cual se construye Lhassa. Cada fila dice
+qué es, si existe hoy y dónde está el código (`archivo:línea` en este commit).
+**Corre hoy** significa que está en este repositorio, con tests, y se alcanza
+desde la CLI, el heartbeat o el dashboard. **Mantenido, congelado** significa
+que tiene tests y correcciones, pero no recibe funciones nuevas desde el
+2026-08-30. La jerarquía corre dentro de una instancia en una máquina; todo lo
+que necesita un modelo para *juzgar* (y no solo enrutar, registrar o mantener)
+está apagado salvo con `LHASSA_ORG_LIVE=1` (`lhassa/org/coordinator.py:54`).
+
+| Concepto | Qué es | Estado | Dónde |
+|---|---|---|---|
+| **Los monjes** | Seis cerebros hoja bajo el departamento `temple`: `scribe` (docs), `artificer` (autoría de herramientas, skills y flows), `synchronizer` (sincronización de repos, calendario y conocimiento), `guardian` (automantenimiento), `oracle` (detección de repetición, feedback) y `geshe` (la línea de investigación). El geshe tiene cuatro ayudantes: `collector`, `analyst`, `skeptic`, `synthesist`. | Corre hoy (los ayudantes llegan con el seed de research) | `lhassa/org/temple.py:90,97`, `lhassa/seeds/temple.py:164` |
+| **El templo y sus acciones** | El taller interior. Once acciones de mantenimiento recurrentes las acuña un seed y se ejecutan con `temple_run`: se resuelve el monje dueño, se le baja el trabajo, lo ejecuta él y el resultado se entrega hacia arriba. Una tabla asigna 13 acciones a su monje; una sin asignar cae al propio departamento. Determinista y a $0. | Corre hoy | `lhassa/seeds/maintenance.py:57`, `lhassa/actionpack/_temple.py:98`, `lhassa/org/temple.py:100,144,230` |
+| **Cerebros y topología** | Un árbol de cerebros (`BrainNode`: id, rol, departamento, padre, skills, límites) con una sola raíz, validado antes de guardarse. Se gestiona con `lhassa org` y el dashboard; permisos por rol (`rbac`); enrutamiento determinista por palabras clave. | Mantenido, congelado | `lhassa/org/topology.py:59,135`, `lhassa/org/management.py`, `lhassa/org/rbac.py`, `lhassa/org/coordinator.py:355` |
+| **Standing brains** | A un proyecto se le adjuntan solos sus cerebros revisores desde una plantilla de organización (cinco plantillas: revisión de código, investigación de bugs, refactor y migración, respuesta a incidentes, fábrica de software). Un adjunto que no es demostrablemente de solo lectura le pregunta antes al dueño. | Mantenido, congelado | `lhassa/actionpack/_standing.py:51,116`, `lhassa/org/templates.py:59`, `lhassa/security/approval.py:197` |
+| **Flows** | Un editor y motor de grafos de trabajo: nodos `trigger`, `task`, `gate`, `output`, `branch`, `loop`, `wait` y `subflow`, con reintentos, runs durables que se reanudan y cuatro plantillas iniciales. | Corre hoy (los pasos con modelo siguen sin conexión salvo con `LHASSA_ORG_LIVE=1`) | `lhassa/flows/model.py:41`, `lhassa/flows/engine.py`, `lhassa/flows/durable.py`, `lhassa/flows/templates.py:234` |
+| **`delegate_flow`** | Ejecuta un flow *a través* de la jerarquía: halla el departamento dueño, calcula el camino de mando desde la raíz, registra un episodio de delegación determinista y luego ejecuta. | Mantenido, congelado | `lhassa/org/delegate.py:153,207` |
+| **Deliver** | El camino de vuelta: un producto de trabajo terminado (y opcionalmente un archivo) viaja desde el cerebro de origen por cada cerebro de la cadena hasta el dueño, con un episodio de auditoría por salto. | Mantenido, congelado | `lhassa/org/deliver.py:133,230` |
+| **Skills y el curador** | Las skills son carpetas `SKILL.md` (frontmatter más instrucciones) que se asignan a cerebros. El curador es un barrido determinista: las skills sin uso pasan a obsoletas (30 días) y luego a archivadas (90 días), con copia de seguridad antes; nada se borra jamás; las fijadas (`pinned`) quedan exentas. | Corre hoy | `lhassa/skills/store.py:129,384`, `lhassa/skills/curator.py:233` |
+| **Relaciones, sharing y plantillas** | Aristas tipificadas entre cerebros más allá del árbol (`reads`, `notifies`, `reviews`, `collaborates`, `shares`); compartir skills, flows, plantillas y conocimiento entre instancias con una concesión explícita; y las plantillas de organización de arriba. | Mantenido, congelado | `lhassa/org/relationships.py:58`, `lhassa/org/sharing.py:66`, `lhassa/org/templates.py:59` |
+| **Monitor y watcher** | Un cerebro monitor que lee fallos, aprobaciones y señales de salud, y un proceso watcher que los compara y reporta solo lo que cambió. Hay una unidad de systemd para el watcher. | Mantenido, congelado | `lhassa/org/monitor.py:610`, `lhassa/org/watcher.py:671`, `scripts/systemd/lhassa-monitor.service` |
+| **Fase 7 (la capa de organización)** | Todo el paquete `lhassa/org` de arriba. Congelada el 2026-08-30 para que dejara de absorber tiempo de construcción, vuelve al alcance con el sentido del 2026-11-24: entender que existen organizaciones y que tienen roles. | Mantenido, congelado; la extensión multiorganización es planificada, no construida | [doc/decisions.md](doc/decisions.md) |
+
 ## Qué existe y qué está planificado
 
 Todo lo de la primera columna corre hoy, está en este repositorio y está
 cubierto por tests. La segunda columna es planificada: no está construida y no
-se promete para ninguna fecha.
+se promete para ninguna fecha. El templo, los cerebros, los flows y las skills
+de arriba cuentan como "existe"; esta tabla trata del lado de gobierno que se
+apoya en ellos.
 
 | Existe hoy | Planificado |
 |---|---|
@@ -53,7 +91,7 @@ se promete para ninguna fecha.
 | Proveedores de modelos intercambiables (varios alojados, uno local) y adaptadores de harness (`opencode`, `claude`, `codex`) | Desafíos de acceso: un agente externo que pide una carpeta restringida es interrogado, no permitido ni negado en silencio |
 | Capability packs: `api`, `bench`, `calendar`, `cv`, `research`, `telegram`, `tui`, `voice`, `observe`, `ledger` | Entrenamiento y destilación de modelos propios de Lhassa |
 | Historial: un registrador de runs append-only (`lhassa/record`, `lhassa/harness/recorder.py`) y el libro mayor de auditoría de agentes (`lhassa-ledger`) | Varias máquinas que reportan a un servidor central |
-| Revisión previa determinista: `lhassa review`, hooks de git y un hook de Claude Code | Una jerarquía de organizaciones (roles dentro de ellas; los miembros pueden ser tareas, agentes o aplicaciones) |
+| Revisión previa determinista: `lhassa review`, hooks de git y un hook de Claude Code | Organizaciones como entidades de primera clase: varias, con roles dentro de cada una y miembros que pueden ser tareas, agentes o aplicaciones, más allá del árbol único de cerebros de hoy |
 | Observadores de solo lectura (`lhassa-observe`: sistema, Sway, shell, archivos), apagados hasta que los configuras | |
 | Un asesor de energía de solo lectura: sugiere un perfil según el contexto (carga, clase de la app activa, batería, temperatura) e informa cuántas veces coincides; nunca cambia el perfil (apagado hasta que lo configures) | |
 | Un widget de barra de estado para Waybar | |
@@ -92,6 +130,9 @@ está aquí para leerlo, correrlo o bifurcarlo.
 | | |
 |---|---|
 | **Un día rutinario cuesta $0** | El heartbeat late ~720 veces al día; un plano determinista (watchlist, reflejos, acciones, monitor, digest, routing del org) responde casi todo sin tocar un modelo. Del ledger real del autor, 4 de julio de 2026: ~720 despertares, **5** thinks medidos, **$0.0031**. |
+| **Suscripciones antes que APIs** | Cuando piensa, recorre las suscripciones de CLI que ya pagas (`claude` / `codex` / `opencode`) antes de gastar un centavo de API medida. Un router de presupuesto, un freno suave al 80% y un kill-switch protegen lo que queda. |
+| **Se forja sus propias manos** | La repetición se detecta con SQL a $0 sobre su log de episodios; el cerebro escribe la herramienta (y su test) que reemplaza el gasto repetido. El código auto-escrito corre **solo en cuarentena** hasta que pasa las cuatro puertas y tú apruebas su graduación. Las herramientas que dejan de rendir se retiran. |
+| **De un cerebro a una organización** | El mismo núcleo escala de un cerebro a una jerarquía de cerebros: departamentos, un templo de monjes, cadenas de mando, un monitor que siempre escucha a $0, enrutamiento determinista, flows, skills y un episodio de auditoría en cada delegación. Mira [el templo, los cerebros y los flows](#el-templo-los-cerebros-y-los-flows). |
 | **Un historial que se puede auditar** | Los runs de los harness los guarda un registrador JSONL append-only y resistente a caídas (metadatos por defecto, `0600`), y un libro mayor de auditoría guarda lo que cada agente gastó y tocó. Una política de no guardar retiene las rutas sensibles y falla cerrada. |
 | **Revisión antes de que salga** | `lhassa review` revisa mensajes de commit, autoría, líneas añadidas y texto contra reglas fijas (atribución de IA, secretos, em dashes, nombres configurados). Sin modelo, misma entrada y mismos hallazgos, milisegundos. Corre desde hooks de git y un hook de Claude Code. |
 | **Observa, en solo lectura** | Los observadores registran uso de recursos, foco de Sway, comandos de shell y eventos de archivos en el historial. Nada actúa sobre el sistema, nada toca la red, y nada corre hasta que lo enciendes. |
@@ -100,6 +141,33 @@ está aquí para leerlo, correrlo o bifurcarlo.
 | **Sin lock-in** | Dos ejes de intercambio (un `ModelProvider` para pensar, un `HarnessAdapter` para actuar) detrás de registries; cada capacidad entra como plugin sin editar el core. Cambia el modelo, conserva el registro. |
 | **Recuerda, por capas** | Hechos tipados con manejo de contradicciones, un caché de trabajo, recuperación semántica y recall FTS5 sobre sus propios episodios. |
 | **Investigación con protocolo** | El pack `research` guarda la evidencia en custodia y solo convierte un hallazgo en cambio de producto con dos aprobaciones, una puerta y un rollback registrado. |
+
+## Un día en la vida
+
+Cómo se ve lo "ambiental a $0", tick a tick. Un día compuesto, no un log:
+
+```
+07:58  heartbeat; watchlist tranquila, nada pendiente. $0.
+08:00  el check-in de la mañana llega por Telegram, con la voz propia de
+       Lhassa, armado de forma determinista con el estado ya en disco. $0.
+10:14  le preguntas algo; el recall FTS5 trae dos episodios pasados al
+       contexto antes del think; una llamada a CLI de suscripción, $0 medido.
+11:03  un repo que vigila recibe un commit; el reflejo repo_changed lo
+       sincroniza. Sin criterio de por medio. $0.
+13:40  el monitor (su oído siempre encendido) ve un episodio de fallo nuevo
+       y lo nombra en una alerta de Telegram; qué falló, no solo cuántos. $0.
+14:03  el mantenimiento diario corre por el templo: el guardian destila la
+       memoria, el oracle busca repetición, el synchronizer sincroniza el
+       calendario. Las skills viejas se curan (nunca se borran; se
+       archivan, con copia). $0.
+16:30  haces push; `lhassa review` revisa el rango en busca de atribución
+       de IA, secretos y em dashes antes de que salga. Misma entrada,
+       mismos hallazgos.
+19:04  el detector de repetición propone: "Automatiza 'responder'; repetido
+       x41, $0.26 gastados en eso hasta ahora." Tu decisión, un toque.
+21:00  el check-in de la noche. La rueda giró todo el día; el ledger
+       casi no se movió.
+```
 
 ## Se forja sus propias manos
 

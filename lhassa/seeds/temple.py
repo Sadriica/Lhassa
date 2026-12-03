@@ -56,7 +56,7 @@ TEMPLE_SKILLS: tuple[str, ...] = (
     "self-maintenance",
 )
 
-#: The five worker brains ("monks") created under temple; the single source
+#: The six worker brains ("monks") created under temple; the single source
 #: of truth for their ids is lhassa.org.temple (which also owns the ACTION→
 #: WORKER ownership map that routes work to them).
 TEMPLE_WORKERS: tuple[str, ...] = _TEMPLE_WORKERS

@@ -19,11 +19,13 @@
 > ofrecido a terceros. La fuente de verdad de lo construido es `doc/decisions.md`;
 > el plan vigente es `doc/roadmap.md`.
 >
-> **Nota de reposicionamiento (2026-11-24).** El encabezado de arriba (el "JARVIS",
-> "construye el cerebro, alquila el cuerpo") describe el diseño original, no el
-> posicionamiento actual: Lhassa es hoy un runtime personal de gobierno a nivel de
-> sistema (observa, registra, revisa y gobierna agentes, archivos y máquina). Ver la
-> entrada del 2026-11-24 de `doc/decisions.md` y el `README.md`.
+> **Nota de reposicionamiento (2026-11-24, ajustada después).** El encabezado de
+> arriba describe el diseño original. Lhassa conserva su identidad y su historia
+> (cerebros, templo y monjes, flows, skills y la jerarquía de organizaciones) y
+> hoy tiene el gobierno a nivel de sistema (observar, registrar, revisar, políticas
+> y auditoría) como componente central que lo sostiene; ya no se presenta como un
+> JARVIS asistente. Ver la entrada del 2026-11-24 de `doc/decisions.md` y el
+> `README.md`.
 
 ---
 

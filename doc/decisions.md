@@ -2,22 +2,35 @@
 
 ## 2026-11-24. Product: from personal assistant to a personal governance runtime
 
-Lhassa is repositioned. It stops presenting itself as a personal assistant (the
-"brain" you talk to; "build the brain, rent the body") and becomes a **personal,
-system-level governance runtime**: it observes, records, reviews and governs
+Lhassa is repositioned. It stops presenting itself as a personal assistant you
+talk to, and governance becomes its **central component**: a **personal,
+system-level governance runtime** that observes, records, reviews and governs
 the agents, files and machine it runs on; it helps decide and act on what it
 sees; it does most of that with small local models that it keeps measuring and
 improving; and it is a continuous research project. Personal first, a Witara
 product later, with no dates and no commercial plan attached.
 
+**Governance is the core, not the whole.** Lhassa keeps its identity and its
+story: the brains, the temple and its six monks, the flows, the skills, and the
+hierarchy of brains that can grow into an organisation. None of that leaves
+scope. The first pass of this repositioning (the README and the site of
+2026-11-24) cut that story down; the follow-up edit restores it and says the
+two belong together: the organisation of brains is what Lhassa *is*, and
+governance (observe, record, review, policies, audit) is what holds it up.
+"Build the brain, rent the body" returns as the design thesis; only
+"personal assistant" and "JARVIS" stay retired from the front door.
+
 **Context.** The 2026-08-30 entry ("infrastructure and evidence, not a personal
 assistant for others") already moved Lhassa away from competing in the
-assistant space and froze Phase 7. It left open what Lhassa is *for*. The
+assistant space and froze Phase 7 (no new features there, so it would stop
+absorbing build time; the code was never removed). It left open what Lhassa is
+*for*. The
 November review of the direction chose governance of agents and of the
 machine itself, with assistant capabilities kept on top rather than as the
 point. This entry supersedes the
 08-30 framing wherever they conflict (the "personal infrastructure and evidence
-source" wording and the Phase 7 freeze, see below); the rest of 08-30 stands.
+source" wording, and the reading of the Phase 7 freeze as "out of scope", see
+below); the rest of 08-30 stands.
 
 **What the new framing means, and what already exists.** Each item below is
 built and tested in this repository today:
@@ -40,30 +53,46 @@ built and tested in this repository today:
   (`doc/small-models.md`), and the `research` pack with its two-approval
   adoption protocol.
 
+**The organisation of brains also exists and is kept** (see "The temple, the
+brains and the flows" in the README for `file:line` evidence): six monks under
+the temple department and four aides under the geshe
+(`lhassa/org/temple.py:90,97`), eleven recurring maintenance actions routed
+through them (`lhassa/seeds/maintenance.py:57`), the brain topology with RBAC
+and routing (`lhassa/org/topology.py:59`), `delegate_flow`
+(`lhassa/org/delegate.py:207`), `deliver` (`lhassa/org/deliver.py:230`),
+standing brains and organisation templates (`lhassa/actionpack/_standing.py:51`,
+`lhassa/org/templates.py:59`), relationships and sharing
+(`lhassa/org/relationships.py:58`, `lhassa/org/sharing.py:66`), the flows
+engine (`lhassa/flows/`) and skills with their curator
+(`lhassa/skills/curator.py:233`). Judgment steps of the hierarchy stay off
+unless `LHASSA_ORG_LIVE=1`.
+
 **Planned, not built:** an offline pipeline that summarises the history; power
 policy by context that acts (today a read-only advisor only suggests a profile and
 measures how often the owner agrees; nothing changes the machine's profile); a queue for non-vital work; access
 challenges for external agents asking for restricted folders; training and
 distillation of Lhassa's own models; several machines reporting to one central
-server; and a hierarchy of organisations (roles inside them, with tasks, agents
-or applications as members).
+server; and organisations as first-class entities (several of them, with roles
+inside each and tasks, agents or applications as members), which extends the
+single tree of brains that exists today.
 
 **Consequences.**
 
 - Public positioning changes: README, the site and the docs say "runtime",
   "observe, record, review, govern", and label what exists and what is planned.
-  "Personal assistant", "JARVIS" and "build the brain, rent the body" are
-  retired from the front door. `doc/lhassa-brief.md` keeps its original text
+  "Personal assistant" and "JARVIS" are retired from the front door. `doc/lhassa-brief.md` keeps its original text
   as design history and now carries a note saying so.
 - Priorities, in order: history, review, small models; the Waybar widget is the
   first visible surface.
 - Policies are meant to be administration, not only cost caps: observe and warn
   always, enforce depending on the policy, written by the owner and, later,
   proposed by Lhassa from what it observes (the proposing part is planned).
-- **Phase 7 (the organisation layer) stays maintained but is no longer simply
-  frozen as a dead end:** the 08-30 freeze is superseded in part. It returns to
-  scope under the new meaning (understanding that organisations and roles
-  exist), as planned work, once the history contract is stable.
+- **Phase 7 (the organisation layer) stays maintained and in scope.** The 08-30
+  freeze meant "no new features"; it never meant that brains, flows, skills,
+  the temple or the hierarchy were out. That reading is what this entry
+  supersedes. The existing layer keeps its tests and fixes; the multi-organisation
+  extension (roles and members across organisations) is planned work, once the
+  history contract is stable.
 - The never-keep policy (already in the recorder and the observers) fails
   closed for key directories, `.env` files and password stores.
 - No hardware or machine detail belongs in public positioning copy.
@@ -141,7 +170,9 @@ rewrites it. Delete the alias after that.
 ## 2026-08-30. Strategy: infrastructure and evidence, not a personal assistant for others
 
 > Superseded in part by 2026-11-24 (product: from personal assistant to a personal
-> governance runtime): the positioning and the Phase 7 freeze. The rest stands.
+> governance runtime): the positioning wording, and any reading of the Phase 7
+> freeze as taking brains, flows, skills or the hierarchy out of scope (the freeze
+> only meant no new features there). The rest stands.
 
 Lhassa is no longer positioned as a personal assistant for other people.
 OpenClaw (~345k stars) and Hermes (~140k) already own that space at a scale

@@ -4,7 +4,7 @@
 
 <h1 align="center">Lhassa</h1>
 
-<p align="center"><b>A personal runtime that watches, records and governs what runs on your machine.</b></p>
+<p align="center"><b>A temple of brains, flows and skills, governed by what it records: it watches, reviews and governs what runs on your machine.</b></p>
 
 <p align="center">A <a href="https://witara.site">Witara</a> project; calm software, council not control.</p>
 
@@ -22,10 +22,19 @@
 
 ---
 
-Lhassa is a **system-level governance runtime**. It observes, records, reviews
-and governs the agents, files and machine it runs on; it helps you decide and
-act on what it sees; and it does that mostly with small local models that it
-keeps measuring and improving. It is also a continuous research project: every
+Lhassa is a **personal runtime built as a temple of brains**. A root brain
+(Lhassa itself) coordinates departments of brains; one department, the
+**temple**, is staffed by six **monks**, each owning a domain of the system's
+own upkeep. Brains carry **skills**, work moves through **flows**, and
+finished work travels back up the chain to the owner. The hierarchy can grow
+from one brain into an organisation of them.
+
+Holding all of that up is its central component: **governance**. Lhassa
+observes, records, reviews and governs the agents, files and machine it runs
+on, through an append-only record, deterministic review, policies, approvals
+and an audit trail, so that autonomy is something it earns, not assumes. It
+does most of this with a deterministic $0 plane and with small local models
+that it keeps measuring. It is also a continuous research project: every
 technique it adopts is measured first, in the open.
 
 It is personal first: the author runs it on their own machine and it answers to
@@ -35,18 +44,46 @@ and may become a product later; nothing here promises dates or plans.
 It is named for Lhasa, the city at the roof of the world: a place pilgrims
 reach slowly, on purpose. The same temperament shapes the design: **state lives
 on disk, a deterministic $0 plane does almost everything, and a model is called
-only when judgment cannot be avoided.** Models, harnesses and tools are
-interchangeable parts; the record, the policies and the trust history are what
-last.
+only when judgment cannot be avoided.** The durable thing here is *who Lhassa
+is*: its memory, its judgment, its record and its trust history. Models,
+harnesses and tools are interchangeable muscle, rented and swapped without
+surgery. **Build the brain, rent the body.**
 
 > This is not a chatbot with cron jobs. It is a **do-and-sleep** runtime: a
 > heartbeat advances it one deterministic tick every two minutes, and thinking
 > (an actual model call) is the exception, not the rule.
 
+## The temple, the brains and the flows
+
+This is the story Lhassa is built around. Each row says what it is, whether it
+exists today, and where the code is (`file:line` as of this commit). **Runs
+today** means it is in this repository, tested, and reachable from the CLI, the
+heartbeat or the dashboard. **Maintained, frozen** means it is tested and
+fixed but gets no new features since 2026-08-30. The hierarchy runs inside one
+instance on one machine; anything that needs a model to *judge* (as opposed to
+route, record or maintain) is off unless `LHASSA_ORG_LIVE=1`
+(`lhassa/org/coordinator.py:54`).
+
+| Concept | What it is | Status | Where |
+|---|---|---|---|
+| **The monks** | Six leaf brains under the `temple` department: `scribe` (docs), `artificer` (tools, skills and flows authoring), `synchronizer` (repo, calendar and knowledge sync), `guardian` (self-maintenance), `oracle` (repetition detection, feedback) and `geshe` (the research line). The geshe has four aides: `collector`, `analyst`, `skeptic`, `synthesist`. | Runs today (the aides arrive with the research seed) | `lhassa/org/temple.py:90,97`, `lhassa/seeds/temple.py:164` |
+| **The temple and its actions** | The inner workshop. Eleven recurring maintenance actions are minted by a seed, then run through `temple_run`: resolve the owning monk, hand the work down, execute it as that monk, and deliver the result back up. A table maps 13 actions to their monk; an unmapped one falls back to the department itself. Deterministic and $0. | Runs today | `lhassa/seeds/maintenance.py:57`, `lhassa/actionpack/_temple.py:98`, `lhassa/org/temple.py:100,144,230` |
+| **Brains and topology** | A tree of brains (`BrainNode`: id, role, department, parent, skills, limits) with a single root, validated before it is saved. Managed with `lhassa org` and the dashboard; permissions by role (`rbac`); deterministic routing by keyword. | Maintained, frozen | `lhassa/org/topology.py:59,135`, `lhassa/org/management.py`, `lhassa/org/rbac.py`, `lhassa/org/coordinator.py:355` |
+| **Standing brains** | A project gets its review brains attached automatically from an organisation template (five templates: code review, bug investigation, refactor and migration, incident response, software factory). An attach that is not provably read-only asks the owner first. | Maintained, frozen | `lhassa/actionpack/_standing.py:51,116`, `lhassa/org/templates.py:59`, `lhassa/security/approval.py:197` |
+| **Flows** | A work-flow graph editor and engine: `trigger`, `task`, `gate`, `output`, `branch`, `loop`, `wait` and `subflow` nodes, with retries, durable resumable runs and four starter templates. | Runs today (model steps stay offline unless `LHASSA_ORG_LIVE=1`) | `lhassa/flows/model.py:41`, `lhassa/flows/engine.py`, `lhassa/flows/durable.py`, `lhassa/flows/templates.py:234` |
+| **`delegate_flow`** | Runs a flow *through* the hierarchy: find the owning department, compute the command path from the root, log one deterministic delegation episode, then execute. | Maintained, frozen | `lhassa/org/delegate.py:153,207` |
+| **Deliver** | The way back up: a finished work product (and optionally a file) travels from the originating brain through every brain on the chain to the owner, one audit episode per hop. | Maintained, frozen | `lhassa/org/deliver.py:133,230` |
+| **Skills and the curator** | Skills are `SKILL.md` folders (frontmatter plus instructions) that can be assigned to brains. The curator is a deterministic sweep: unused skills go active, stale (30 days), archived (90 days), with a backup first; nothing is ever deleted; pinned skills are exempt. | Runs today | `lhassa/skills/store.py:129,384`, `lhassa/skills/curator.py:233` |
+| **Relationships, sharing, templates** | Typed edges between brains beyond the tree (`reads`, `notifies`, `reviews`, `collaborates`, `shares`); sharing of skills, flows, templates and knowledge across instances through an explicit grant; and the organisation templates above. | Maintained, frozen | `lhassa/org/relationships.py:58`, `lhassa/org/sharing.py:66`, `lhassa/org/templates.py:59` |
+| **Monitor and watcher** | A monitor brain that reads failures, approvals and health signals, and a watcher process that diffs them and reports only what changed. A systemd unit ships for the watcher. | Maintained, frozen | `lhassa/org/monitor.py:610`, `lhassa/org/watcher.py:671`, `scripts/systemd/lhassa-monitor.service` |
+| **Phase 7 (the organisation layer)** | All of the `lhassa/org` package above. Frozen on 2026-08-30 so it would stop absorbing build time, it returns to scope under the 2026-11-24 meaning: understanding that organisations exist and have roles. | Maintained, frozen; the multi-organisation extension is planned, not built | [doc/decisions.md](doc/decisions.md) |
+
 ## What exists and what is planned
 
 Everything in the first column runs today, is in this repository and is covered
 by tests. The second column is planned: not built, not promised for any date.
+The temple, brains, flows and skills above are part of "exists"; this table is
+about the governance side that sits on top of them.
 
 | Exists today | Planned |
 |---|---|
@@ -56,7 +93,7 @@ by tests. The second column is planned: not built, not promised for any date.
 | Swappable model providers (several hosted, one local) and harness adapters (`opencode`, `claude`, `codex`) | Access challenges: an external agent asking for a restricted folder is questioned, not silently allowed or denied |
 | Capability packs: `api`, `bench`, `calendar`, `cv`, `research`, `telegram`, `tui`, `voice`, `observe`, `ledger` | Training and distillation of Lhassa's own models |
 | History: an append-only run recorder (`lhassa/record`, `lhassa/harness/recorder.py`) and the agent audit ledger (`lhassa-ledger`) | Several machines reporting to one central server |
-| Deterministic pre-flight review: `lhassa review`, git hooks and a Claude Code hook | A hierarchy of organisations (roles inside them; members can be tasks, agents or applications) |
+| Deterministic pre-flight review: `lhassa review`, git hooks and a Claude Code hook | Organisations as first-class entities: several of them, with roles inside each and members that can be tasks, agents or applications, beyond today's single tree of brains |
 | Read-only observers (`lhassa-observe`: system, Sway, shell, files), off until you configure them | |
 | A read-only power advisor: it suggests a profile from context (load, active app class, battery, temperature) and reports how often you agree; it never changes the profile (off until configured) | |
 | A status-bar widget for Waybar | |
@@ -95,6 +132,9 @@ code is here to read, run and fork.
 | | |
 |---|---|
 | **A routine day costs $0** | The heartbeat beats ~720 times a day; a deterministic plane (watchlist, reflexes, actions, monitor, digest, org routing) answers almost all of it without touching a model. From the author's real ledger, July 4, 2026: ~720 wake-ups, **5** metered thinks, **$0.0031**. |
+| **Subscriptions before APIs** | When it does think, it walks your already-paid CLI subscriptions (`claude` / `codex` / `opencode`) before spending a metered API cent. A budget router, a soft brake at 80% and a kill-switch guard whatever remains. |
+| **It forges its own hands** | Repetition is detected with $0 SQL over its episode log; the brain writes the tool (and its test) that replaces the repeated spend. Self-written code runs **only in quarantine** until it passes the four gates and you approve its graduation. Tools that stop earning their keep are retired. |
+| **From one brain to an org** | The same core scales from one brain to a hierarchy of brains: departments, a temple of monks, command chains, a monitor that is always listening for $0, deterministic routing, flows, skills, and an audit episode on every delegation. See [the temple, the brains and the flows](#the-temple-the-brains-and-the-flows). |
 | **History you can audit** | Harness runs are recorded by an append-only, crash-safe JSONL recorder (metadata by default, `0600`), and an agent audit ledger keeps what every agent spent and touched. A never-keep policy withholds sensitive paths and fails closed. |
 | **Review before it leaves** | `lhassa review` checks commit messages, authorship, added lines and text against fixed rules (AI attribution, secrets, em dashes, configured names). No model, same input and same findings, milliseconds. It runs from git hooks and a Claude Code hook. |
 | **It watches, read-only** | Observers record resource use, Sway focus, shell commands and file events into the history. Nothing acts on the system, nothing touches the network, and nothing runs until you switch it on. |
@@ -103,6 +143,32 @@ code is here to read, run and fork.
 | **No lock-in** | Two swap axes (a `ModelProvider` to think, a `HarnessAdapter` to act) behind registries; every capability drops in as a plugin without editing core. Swap the model, keep the record. |
 | **It remembers, in layers** | Typed facts with contradiction handling, a working cache, semantic retrieval, and FTS5 recall over its own past episodes. |
 | **Research with a protocol** | The `research` pack keeps evidence in custody and turns a finding into a product change only through two approvals, a gate and a recorded rollback. |
+
+## A day in the life
+
+What "ambient at $0" looks like, tick by tick. A composite day, not a log:
+
+```
+07:58  heartbeat; watchlist quiet, nothing due. $0.
+08:00  the morning check-in lands on Telegram, in Lhassa's own voice,
+       built deterministically from state already on disk. $0.
+10:14  you ask it something; FTS5 recall pulls two past episodes into
+       context before the think; one subscription CLI call, $0 metered.
+11:03  a repo it watches gets a commit; the repo_changed reflex syncs it.
+       No judgment needed. $0.
+13:40  the monitor (its always-on ear) sees a new failure episode and
+       names it in a Telegram alert; what failed, not just how many. $0.
+14:03  daily maintenance runs through the temple: the guardian distils
+       memory, the oracle scans for repetition, the synchronizer syncs
+       the calendar. Stale skills are curated (never deleted; archived,
+       with a backup). $0.
+16:30  you push; `lhassa review` checks the range for AI attribution,
+       secrets and em dashes before it leaves. Same input, same findings.
+19:04  the repetition detector proposes: "Make 'responder' automatic;
+       repeated x41, $0.26 spent on it so far." Your call, one tap.
+21:00  the evening check-in. The wheel turned all day; the ledger
+       barely moved.
+```
 
 ## It forges its own hands
 
@@ -442,7 +508,7 @@ Brain state lives in `~/.lhassa/` (`brain.db`, `chica.db`, `llm_gateway.db`,
 `backups/`, Ed25519 keys, `settings.env`, `org.json`, `relationships.json`,
 `flows.json`, `skills/`, `plugins/`, `tools/`, logs). The codebase is layered; infra → spine →
 interfaces → adapters → shells; and the layering is enforced by an
-architecture-guard test. For the layer map, the data dir, the phase history (0–7; Phase 7, the org layer, is maintained but frozen since 2026-08-30; the organisation hierarchy returns as planned work, see the 2026-11-24 entry in the decisions log),
+architecture-guard test. For the layer map, the data dir, the phase history (0–7; Phase 7, the org layer with the temple, the brains and the flows, is maintained but gets no new features since 2026-08-30; its multi-organisation extension returns as planned work, see the 2026-11-24 entry in the decisions log),
 and the do-and-sleep / provider-harness / org-tree diagrams, read
 [`doc/architecture.md`](doc/architecture.md). For the full spec read
 [`doc/lhassa-brief.md`](doc/lhassa-brief.md); the running decisions log is
