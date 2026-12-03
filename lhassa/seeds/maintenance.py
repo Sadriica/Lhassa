@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The ``maintenance`` seed; mint the recurring self-improvement/hygiene tasks.
 
-Five of the built-in deterministic actions only do anything useful if something
+The built-in deterministic actions only do anything useful if something
 schedules them repeatedly: ``distill_memory`` (turn recent episodes into durable
 facts), ``review_tools`` (gate 4; retire unused/failing graduated tools),
 ``detect_repetition`` (spot a repeated-judgment pattern worth automating),

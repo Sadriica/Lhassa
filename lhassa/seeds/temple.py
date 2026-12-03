@@ -110,7 +110,7 @@ def _resolve_config(config: "Optional[Config]") -> "Config":
 
 
 def seed_temple(config: "Optional[Config]" = None) -> dict:
-    """Create the ``temple`` department AND its five worker brains. Idempotent.
+    """Create the ``temple`` department AND its six worker brains. Idempotent.
 
     Returns::
 
