@@ -8,6 +8,7 @@ paths (missing SDK / missing config / unreachable server).
 """
 
 import json
+import types
 
 import pytest
 import pytest_asyncio  # noqa: F401
@@ -270,3 +271,94 @@ async def test_mcp_list_lines_no_servers(tmp_path):
     path = _write_config(tmp_path, {})
     lines = await mc.mcp_list_lines(path)
     assert any("No MCP servers configured" in line for line in lines)
+
+
+# ── headers on the url transport (secret placeholders) ──────────────────────────
+
+
+def _store(tmp_path, monkeypatch, **values):
+    monkeypatch.setenv("LHASSA_SECRETS_DIR", str(tmp_path / "secrets"))
+    from lhassa.security import secrets
+
+    for name, value in values.items():
+        secrets.set_secret(name, value)
+
+
+def test_build_headers_resolves_a_secret_placeholder(tmp_path, monkeypatch):
+    _store(tmp_path, monkeypatch, tok="cn_pat_abc")
+    sdef = {"type": "url", "url": "https://x/mcp", "headers": {"Authorization": "Bearer ${secret:tok}", "X-Client": "lhassa"}}
+    assert mc.build_headers(sdef) == {"Authorization": "Bearer cn_pat_abc", "X-Client": "lhassa"}
+
+
+def test_build_headers_none_without_headers():
+    assert mc.build_headers({"type": "url", "url": "https://x/mcp"}) is None
+    assert mc.build_headers({"headers": {}}) is None
+
+
+def test_a_literal_credential_header_is_refused_without_echoing_it(tmp_path, monkeypatch):
+    _store(tmp_path, monkeypatch)
+    for name in ("Authorization", "authorization", "Cookie", "X-Api-Key"):
+        with pytest.raises(mc.HeaderError) as err:
+            mc.build_headers({"headers": {name: "Bearer cn_pat_PLAINTEXT"}})
+        assert "PLAINTEXT" not in str(err.value)
+
+
+def test_a_placeholder_for_a_missing_secret_never_goes_out_half_filled(tmp_path, monkeypatch):
+    _store(tmp_path, monkeypatch)
+    with pytest.raises(mc.HeaderError):
+        mc.build_headers({"headers": {"Authorization": "Bearer ${secret:absent}"}})
+
+
+@pytest.mark.parametrize("headers", [["a"], {"Bad Name:": "x"}, {"X-A": 3}, {"": "x"}])
+def test_malformed_headers_are_refused(headers):
+    with pytest.raises(mc.HeaderError):
+        mc.build_headers({"headers": headers})
+
+
+def test_a_resolved_multiline_secret_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setenv("LHASSA_SECRET_TOK", "a\nInjected: yes")
+    with pytest.raises(mc.HeaderError):
+        mc.build_headers({"headers": {"Authorization": "Bearer ${secret:tok}"}})
+
+
+async def test_the_url_transport_passes_the_headers_to_the_sdk(tmp_path, monkeypatch):
+    _store(tmp_path, monkeypatch, tok="cn_pat_abc")
+    seen = {}
+
+    class FakeSession:
+        def __init__(self, read, write): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+        async def initialize(self): pass
+        async def list_tools(self):
+            return types.SimpleNamespace(tools=[types.SimpleNamespace(name="t", description="", inputSchema={})])
+        async def call_tool(self, name, args):
+            return types.SimpleNamespace(content=[types.SimpleNamespace(text="ok")], isError=False)
+
+    class FakeTransport:
+        def __init__(self, url, **kw): seen["url"], seen["kw"] = url, kw
+        async def __aenter__(self): return (None, None, lambda: None)
+        async def __aexit__(self, *a): return False
+
+    import mcp
+    import mcp.client.streamable_http as sh
+
+    monkeypatch.setattr(mcp, "ClientSession", FakeSession)
+    monkeypatch.setattr(sh, "streamablehttp_client", FakeTransport)
+    sdef = {"type": "url", "url": "https://x/mcp", "headers": {"Authorization": "Bearer ${secret:tok}"}}
+    assert [t.name for t in await mc._list_server_tools("s", sdef)] == ["t"]
+    assert seen["kw"] == {"headers": {"Authorization": "Bearer cn_pat_abc"}}
+    seen.clear()
+    result = await mc.call_tool(sdef, "t", {})
+    assert result.content[0].text == "ok"
+    assert seen["kw"] == {"headers": {"Authorization": "Bearer cn_pat_abc"}}
+    seen.clear()
+    assert await mc._call_server_tool(sdef, "t", {}) == "ok"
+
+
+async def test_a_url_server_with_a_bad_header_is_skipped_not_called_unauthenticated(tmp_path, monkeypatch):
+    _store(tmp_path, monkeypatch)
+    sdef = {"type": "url", "url": "https://x/mcp", "headers": {"Authorization": "Bearer ${secret:absent}"}}
+    assert await mc._list_server_tools("s", sdef) == []
+    with pytest.raises(mc.HeaderError):
+        await mc.call_tool(sdef, "t", {})

@@ -13,9 +13,18 @@ Config shape::
     {
       "servers": {
         "files":  {"type": "stdio", "command": ["mcp-server-filesystem", "/data"]},
-        "sheets": {"type": "url",   "url": "https://example.com/mcp"}
+        "sheets": {"type": "url",   "url": "https://example.com/mcp"},
+        "council": {"type": "url",  "url": "https://api.witara.site/api/mcp",
+                    "headers": {"Authorization": "Bearer ${secret:council_token}"}}
       }
     }
+
+A ``url`` server may carry ``headers``. A header value may reference a secret as
+``${secret:<name>}``, resolved at call time from Lhassa's own secret store
+(:mod:`lhassa.security.secrets`); the token itself never sits in this file. A
+credential-bearing header (``Authorization``, ``Cookie``, ``X-Api-Key`` and the
+like) must use a placeholder: a literal value there is refused, and a placeholder
+whose secret is missing makes the call fail rather than go out unauthenticated.
 
 Defensive by construction: if the ``mcp`` SDK is absent, the config file is
 missing/garbage, or a server is unreachable, the loader logs and skips it; it
@@ -68,6 +77,59 @@ def load_config(path: Optional[str] = None) -> dict:
     if not isinstance(servers, dict):
         return {"servers": {}}
     return {"servers": servers}
+
+
+# ── headers for the url transport ────────────────────────────────────────────────
+
+#: Header names that carry a credential. Their value must be a ``${secret:...}``
+#: placeholder, never a literal in the config file.
+SENSITIVE_HEADERS = frozenset({
+    "authorization", "proxy-authorization", "cookie", "x-api-key", "x-auth-token",
+    "x-access-token",
+})
+
+
+class HeaderError(ValueError):
+    """The server's ``headers`` cannot be built safely (never leaks a value)."""
+
+
+def build_headers(server_def: dict) -> Optional[dict[str, str]]:
+    """Resolve a url server's ``headers`` into the dict the transport sends.
+
+    ``None`` when the server defines no headers. Raises :class:`HeaderError` when
+    a credential header holds a literal value, a header is malformed, or a
+    ``${secret:name}`` placeholder points at a secret that is not stored. The
+    error text names the header and the secret, never a value.
+    """
+    from lhassa.security import secrets
+
+    raw = server_def.get("headers")
+    if raw in (None, {}):
+        return None
+    if not isinstance(raw, dict):
+        raise HeaderError("headers must be an object of name: value")
+    out: dict[str, str] = {}
+    for name, value in raw.items():
+        name = str(name).strip()
+        if not name or any(c in name for c in "\r\n:") or not isinstance(value, str):
+            raise HeaderError(f"malformed header {name!r}")
+        if name.lower() in SENSITIVE_HEADERS and not secrets.has_placeholder(value):
+            raise HeaderError(
+                f"header {name!r} holds a literal credential; "
+                "use a ${secret:<name>} placeholder instead"
+            )
+        resolved = secrets.resolve_placeholders(value)
+        if resolved is None:
+            raise HeaderError(f"header {name!r} refers to a secret that is not stored")
+        if "\r" in resolved or "\n" in resolved:
+            raise HeaderError(f"header {name!r} resolves to a multi-line value")
+        out[name] = resolved
+    return out
+
+
+def _url_client_kwargs(server_def: dict) -> dict:
+    headers = build_headers(server_def)
+    return {"headers": headers} if headers else {}
 
 
 # ── SDK seam (lazy, optional) ────────────────────────────────────────────────────
@@ -154,7 +216,12 @@ async def _list_server_tools_url(name: str, server_def: dict) -> list[Any]:
     except Exception:
         return []
     try:
-        async with streamablehttp_client(url) as (read, write, _):
+        kwargs = _url_client_kwargs(server_def)
+    except HeaderError as exc:
+        logger.warning(f"[mcp] server {name!r} skipped: {exc}")
+        return []
+    try:
+        async with streamablehttp_client(url, **kwargs) as (read, write, _):
             async with ClientSession(read, write) as session:
                 await session.initialize()
                 result = await session.list_tools()
@@ -164,12 +231,12 @@ async def _list_server_tools_url(name: str, server_def: dict) -> list[Any]:
         return []
 
 
-async def _call_server_tool(server_def: dict, tool_name: str, arguments: dict) -> str:
-    """Call ``tool_name`` on a server and return its text result.
+async def _call_server_tool_raw(server_def: dict, tool_name: str, arguments: dict) -> Any:
+    """Call ``tool_name`` on a server and return the SDK's ``CallToolResult``.
 
-    Opens a fresh session per call (simple and stateless). Raises on failure; the
-    handler that wraps it converts any error into a result-callback string so the
-    LLM never sees an exception.
+    Opens a fresh session per call (simple and stateless). Raises on failure
+    (including :class:`HeaderError` for a url server whose credential header
+    cannot be built).
     """
     parts = _sdk()
     if parts is None:
@@ -184,8 +251,7 @@ async def _call_server_tool(server_def: dict, tool_name: str, arguments: dict) -
         async with stdio_client(params) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()
-                result = await session.call_tool(tool_name, arguments or {})
-                return _result_to_text(result)
+                return await session.call_tool(tool_name, arguments or {})
 
     # url transport
     url = server_def.get("url")
@@ -193,11 +259,35 @@ async def _call_server_tool(server_def: dict, tool_name: str, arguments: dict) -
         raise RuntimeError("server has no url")
     from mcp import ClientSession
     from mcp.client.streamable_http import streamablehttp_client
-    async with streamablehttp_client(url) as (read, write, _):
+    kwargs = _url_client_kwargs(server_def)
+    async with streamablehttp_client(url, **kwargs) as (read, write, _):
         async with ClientSession(read, write) as session:
             await session.initialize()
-            result = await session.call_tool(tool_name, arguments or {})
-            return _result_to_text(result)
+            return await session.call_tool(tool_name, arguments or {})
+
+
+async def _call_server_tool(server_def: dict, tool_name: str, arguments: dict) -> str:
+    """Call ``tool_name`` on a server and return its text result.
+
+    Raises on failure; the handler that wraps it converts any error into a
+    result-callback string so the LLM never sees an exception.
+    """
+    return _result_to_text(await _call_server_tool_raw(server_def, tool_name, arguments))
+
+
+async def call_tool(server_def: dict, tool_name: str, arguments: Optional[dict] = None) -> Any:
+    """Public door for a pack that needs the structured result of one tool call.
+
+    Returns the SDK's ``CallToolResult`` (``.content``, ``.structuredContent``,
+    ``.isError``). Raises on a transport or header failure; a tool-level error is
+    a result with ``isError`` set, not an exception.
+    """
+    return await _call_server_tool_raw(server_def, tool_name, arguments or {})
+
+
+async def list_tools(name: str, server_def: dict) -> list[Any]:
+    """Public door: the tool objects one server offers (``[]`` on any failure)."""
+    return await _list_server_tools(name, server_def)
 
 
 def _result_to_text(result: Any) -> str:

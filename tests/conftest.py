@@ -55,6 +55,12 @@ os.environ["LHASSA_DIGEST_LANGUAGE"] = ""
 # config.py's load_dotenv uses override=False.
 os.environ["LHASSA_KNOWLEDGE_ROOTS"] = ""
 
+# Lhassa's secret store must never reach the owner's real tokens (a connected
+# Council would otherwise be called by any test that builds a digest or the
+# Waybar state). Point it at a path that does not exist and blank the env override.
+os.environ["LHASSA_SECRETS_DIR"] = "/nonexistent/lhassa-test/secrets"
+os.environ["LHASSA_SECRET_COUNCIL_TOKEN"] = ""
+
 import httpx  # noqa: E402
 import pytest  # noqa: E402
 import pytest_asyncio  # noqa: E402,F401  (registers asyncio mode)
