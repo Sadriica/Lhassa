@@ -91,6 +91,16 @@ calendar file, no reminder), `/idea <text|link>` (the research intake; see
 department, or `schedule`). `/help` groups them all with one-liners, and the
 bot's "/" menu is published from the same registry on poller start.
 
+### Capturing into Council: "add task ..." and `/council`
+With the `lhassa-council` pack connected (`lhassa council connect`), a message that
+starts with `add task ...`, `new task: ...`, `add note title: body` (or `añade tarea ...`,
+`nota: ...`) is written to Council instead of reaching the brain, through the same
+governed path as the CLI: the reply is `Done: I added the task "..." to Council.`
+(`Listo: ...` in Spanish), a guarded write waits in `/approvals`, and ordinary chat
+is never taken. `/council` shows today's tasks, events and focus, `/council task|note
+<text>` and `/council done <id>` write, `/council status` says whether it is connected.
+Connecting needs a token, so it is never done over chat. See [`council.md`](council.md).
+
 ### `/start`
 Lhassa's first-person introduction (the monk's register):
 

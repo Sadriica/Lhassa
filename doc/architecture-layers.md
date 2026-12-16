@@ -55,6 +55,10 @@ the interfaces must not import a shell.
    `observe/surfaces/`) must not import any shell; its `lhassa observe` CLI lives
    in `observe/surfaces/`. It writes only through `record/` (see `doc/observe.md`).
 
+10. **council-isolation**: the Council pack's inner modules (`council/` outside
+   `council/surfaces/`) must not import any shell; its `lhassa council` CLI, `/council`
+   command, Telegram capture hook and reminder action live in `council/surfaces/`.
+
 ## Allowed exceptions
 
 Precise, intentional edges that are whitelisted in the test (keyed on the exact

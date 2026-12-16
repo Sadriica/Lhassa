@@ -178,6 +178,7 @@ skip the redraw when nothing changed. The palette follows `LHASSA_TUI_THEME`
 | `task add/list/done/reject` | Mint a standing goal or scheduled action (`--due`, `--every hourly\|daily\|weekly\|<seconds>`; `--think` lets any text through as a judgment task) | `lhassa task add send_digest --every daily` |
 | `memory add/graph/entities/reindex` | Write a durable fact; `graph <term>` answers "what do I know about X?" from facts and episodes ($0) | `lhassa memory graph sezzle` |
 | `knowledge ingest/search/clear` | Index the configured knowledge roots; offline cosine search; wipe the index | `lhassa knowledge search "thesis outline"` |
+| `council connect/disconnect/status/today/add/note/done/reminders` | Connect Council with a scoped token, read today, capture tasks and notes (governed; see [`council.md`](council.md)) | `lhassa council connect` |
 | `calendar add/list/remove` | Named `.ics` calendar feeds (urls shown masked) | `lhassa calendar add Work <ics-url>` |
 | `artifacts list/show` | The artifact registry, the delivery chain's audit trail | `lhassa artifacts list` |
 | `seed list/apply/apply-all` | Reproducible bootstrap seeds: `cv`, `digest`, `maintenance`, `temple`, `research`, `personal` | `lhassa seed apply maintenance` |

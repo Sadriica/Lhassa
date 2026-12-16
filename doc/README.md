@@ -35,6 +35,7 @@ you are trying to do, not by subsystem.
 - [`agents.md`](agents.md); background/agentic execution (`lhassa code`, the harnesses).
 - [`scheduler.md`](scheduler.md); recurring tasks, the heartbeat, deferred retries.
 - [`calendar.md`](calendar.md); connecting a calendar: ICS feeds or Microsoft Graph.
+- [`council.md`](council.md); connecting Council (tasks, events, notes): token, digest, Waybar, governed capture.
 - [`outlook.md`](outlook.md); Outlook email/calendar setup (Azure app registration).
 - [`examples.md`](examples.md); worked end-to-end scenarios.
 - [`voice-interaction.md`](voice-interaction.md); voice, an opt-in surface (off by default).

@@ -423,6 +423,18 @@ In debug mode, every STT frame is printed to the terminal:
 | `LHASSA_KG_TRIPLES` | No | `0` | Opt-in switch for cheap-model triple extraction on top of `kg_sync` (batched over new rows only, `asserts` edges) and for fuzzy-pair judging in `kg_resolve`. Unset keeps `kg_sync` byte-identical to the $0 co-occurrence-only path. See `doc/memory.md`. |
 | `LHASSA_MEMORY_DISTILL_ENABLED` | No | `1` | Independent spend boundary for episode-to-fact distillation. Set to `0` to stop scheduled, CLI and future callers before provider selection. Editable live as `memory_distill_enabled`; see `doc/memory.md`. |
 
+### Council (the `lhassa-council` pack)
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `LHASSA_SECRET_COUNCIL_TOKEN` | No | *(empty)* | The Council access token, when you would rather supply it from `.env` or a systemd credential than store it with `lhassa council connect` (which writes `~/.lhassa/secrets/council_token`, mode 0600). Read only; never echoed. |
+| `LHASSA_SECRETS_DIR` | No | `~/.lhassa/secrets` | Where file-backed secrets live (0700 directory, 0600 files). |
+| `LHASSA_COUNCIL_URL` | No | `https://api.witara.site` | Council's API origin. `http` is only accepted for localhost. |
+| `LHASSA_COUNCIL_CACHE_TTL` | No | `600` | Seconds a fetched "today" is reused by the digest and the Waybar block. |
+| `LHASSA_COUNCIL_TIMEOUT` | No | `15` | Seconds before the connection test gives up. |
+| `LHASSA_COUNCIL_DIGEST` | No | `1` | Add Council's tasks, events and focus to the digest. |
+| `LHASSA_COUNCIL_BIRTHDAY_DAYS` | No | `7` | How many days ahead a circle birthday is announced (needs a Council that serves circles; see [`council.md`](council.md)). |
+
 See `lhassa config list` for the live view; these are also editable at runtime via the settings service where marked `EDITABLE`.
 
 ---

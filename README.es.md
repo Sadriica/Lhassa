@@ -344,6 +344,7 @@ El contrato está en [`packages/README.md`](packages/README.md).
 | `lhassa-api` | servidor FastAPI REST/WebSocket, `lhassa serve`, el host del dashboard | 141 |
 | `lhassa-bench` | fixtures y runner de LhassaBench, la suite de tareas de modelos pequeños, `lhassa bench` | 128 |
 | `lhassa-calendar` | feeds ICS, el reconcile del calendario maestro, `lhassa calendar`, `calendar_sync` (congelado) | 177 |
+| `lhassa-council` | Council (tareas, eventos, notas) con un token acotado y MCP remoto: líneas en el digest y el Waybar, captura gobernada, `lhassa council` | 160 |
 | `lhassa-observe` | observadores de solo lectura (sistema, sway, shell, archivos) que escriben al historial, `lhassa observe` | 62 |
 | `lhassa-ledger` | libro mayor de auditoría de agentes, independiente y solo stdlib: CLI `ledger`, política de no guardar, adaptadores de Claude Code y Hermes | 94 |
 | `lhassa-cv` | el work-flow del CV, `/cv`, el panel Postulaciones, `lhassa seed apply cv` (congelado) | 65 |

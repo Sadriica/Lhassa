@@ -91,7 +91,9 @@ state (the Docker image sets `HOME=/data`).
 | `~/.lhassa/plugins/` | Drop-in plugin modules (self-register) |
 | `~/.lhassa/tools/` | Local-git repo for self-written tool versioning |
 | `~/.lhassa/lhassa.log` | Rotated application log |
-| `~/.config/lhassa/mcp.json` | MCP server config (optional) |
+| `~/.config/lhassa/mcp.json` | MCP server config (optional); a `url` server may carry `headers` with `${secret:<name>}` placeholders |
+| `~/.lhassa/secrets/` | Secret store (0700; one 0600 file per secret, e.g. `council_token`) |
+| `<records_dir>/<instance>/council/` | Council history: one JSONL line per read or write |
 
 ## Phase map (0–7)
 

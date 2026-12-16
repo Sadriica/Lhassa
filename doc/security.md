@@ -381,6 +381,19 @@ box, and restored in the reply the owner sees. When the active provider is `loca
 (`LocalModelProvider`, an OpenAI-compatible local endpoint), nothing is scrubbed, because
 nothing is sent anywhere.
 
+## Secrets for other services: the secret store
+
+A token for another service (Council's `cn_pat_...` is the first) is kept in
+`lhassa/security/secrets.py`, never in `mcp.json`, `settings.env`, the repo or a history
+log. It is looked up in the environment first (`LHASSA_SECRET_<NAME>`, read only), then in
+`~/.lhassa/secrets/<name>` (mode `0600` in a `0700` directory, atomic writes; `~/.lhassa`
+is already withheld by the never-keep policy). Names are `[a-z0-9_]{1,64}`, so a name can
+never be a path. An MCP `url` server refers to a secret as `${secret:<name>}` in a header
+value: a credential header (`Authorization`, `Cookie`, `X-Api-Key`...) with a literal
+value is refused, and a missing secret makes the call fail rather than go out
+unauthenticated. The test suite points the store at a path that does not exist, so no test
+can reach a real token. See [`council.md`](council.md).
+
 ## Honest limits; what this does not protect against
 
 - **The owner's own approvals are the ceiling.** Every gate above ends in either a

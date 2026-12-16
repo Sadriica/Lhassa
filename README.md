@@ -447,6 +447,7 @@ sections. The contract is in [`packages/README.md`](packages/README.md).
 | `lhassa-api` | FastAPI REST/WebSocket server, `lhassa serve`, the dashboard host | 141 |
 | `lhassa-bench` | LhassaBench fixtures and runner, the small-model task suite, `lhassa bench` | 128 |
 | `lhassa-calendar` | ICS feeds, the master-calendar reconcile, `lhassa calendar`, `calendar_sync` (frozen) | 177 |
+| `lhassa-council` | Council (tasks, events, notes) over a scoped token and remote MCP: digest and Waybar lines, governed capture, `lhassa council` | 160 |
 | `lhassa-observe` | read-only observers (system, sway, shell, files) that write to the history, `lhassa observe` | 62 |
 | `lhassa-ledger` | standalone, stdlib-only agent audit ledger: the `ledger` CLI, the never-keep policy, Claude Code and Hermes adapters | 94 |
 | `lhassa-cv` | the CV work-flow, `/cv`, the Postulaciones panel, `lhassa seed apply cv` (frozen) | 65 |

@@ -1,5 +1,41 @@
 # Lhassa; decisions log
 
+## 2026-12-15. Council becomes a pack: scoped token, remote MCP, governed capture
+
+Council (the owner's life-data hub) ships personal access tokens and a remote MCP
+server in 0.12.0, so Lhassa can read the owner's day and capture into it without
+a bespoke client. Phases F2 and F3 of the integration plan are built as the
+`lhassa-council` pack. Decisions:
+
+- **The MCP client sends headers.** A `url` server may carry `headers`; a value
+  refers to a secret as `${secret:<name>}`. A credential header with a literal
+  value is refused and a missing secret fails the call, so nothing goes out
+  unauthenticated or with a token in a config file.
+- **A secret store, not a setting.** `lhassa/security/secrets.py`: environment
+  first (read only), then `~/.lhassa/secrets/<name>` at 0600 in a 0700 directory.
+  `.env` and `settings.env` were not reused: the settings panel writes the latter
+  and its own rule says no secrets there.
+- **Reads and writes use one door.** `lhassa/council/client.py` calls Council's
+  MCP tools and verifies a token with `GET /api/sync/whoami`; plain `http` is
+  refused except for localhost.
+- **Policy by tool name** (`lhassa/council/policy.py`): reads and low-risk writes
+  (create a task or a note, mark a task done) are allowed and audited; anything
+  with delete, finance, payment or account in its name, and any tool not in the
+  table, is guarded and parks in the approvals queue. A new Council tool cannot
+  give Lhassa a silent new power.
+- **Guarded writes are proposed by Lhassa, not by the owner's channel label**
+  (actor `lhassa-council`), because the approvals flow refuses self-approval for
+  anything that requires approval; a proposal under `cli` or `telegram` could never
+  be approved by the one owner.
+- **Every call is in the history.** One JSONL line per read or write under
+  `<records_dir>/<instance>/council/`; reads keep counts, writes keep the Council
+  id and an 80 character title, never a note body or the token.
+- **New core seams, additive:** `extensions.register_digest_section` and
+  `register_waybar_section` (the Waybar file gains a `packs` key, schema still 2).
+- **Not built:** circle reminders wait for Council to serve circles to a token
+  (the pack feature-detects a `list_circles` tool); the webhook receiver waits for
+  a public URL, since Council posts from the cloud and refuses loopback targets.
+
 ## 2026-11-24. Product: from personal assistant to a personal governance runtime
 
 Lhassa is repositioned. It stops presenting itself as a personal assistant you
