@@ -30,7 +30,10 @@ from lhassa.security.allowlist import build_allowlist
 # phrasebook as name-only data, so with the pack absent (``make test-core``)
 # the entry is dormant, not an orphan.
 PACK_ACTIONS = frozenset(
-    {"compile_cv", "research_intake", "draft_research_note", "calendar_sync", "derive_world_facts"}
+    {
+        "compile_cv", "research_intake", "draft_research_note", "calendar_sync", "derive_world_facts",
+        "council_capture", "council_complete_task", "council_guarded", "council_reminders",
+    }
 )
 
 
@@ -108,6 +111,13 @@ def test_ingest_knowledge_gets_learned_framing():
     text = "⚙️ ingest_knowledge: ingest_knowledge: indexed 4 new documents"
     out = voice.template(text, "action-result")
     assert out.startswith("I learned something: I indexed new knowledge:")
+
+
+def test_council_capture_phrasing_matches_its_real_return_string():
+    # lhassa/council/writes.py: f'council_capture: {noun} "{title}" saved to Council ({id})'
+    text = '⚙️ council_capture: council_capture: task "Call the notary" saved to Council (3f2a9c1d)'
+    out = voice.template(text, "action-result")
+    assert out == 'Done: I added to Council: task "Call the notary" saved to Council (3f2a9c1d)'
 
 
 def test_compile_cv_phrasing_matches_its_real_return_string():

@@ -86,6 +86,7 @@ REVIEWED_LOW_RISK: dict[str, str] = {
     "add_fact": "embeds through the owner-configured embedder endpoint; no param-supplied URL",
     "ingest_knowledge": "same embedder endpoint; the files read are the owner's own roots",
     "derive_world_facts": "reads the owner's own configured calendar feed, read-only",
+    "council_reminders": "reads the owner's own Council circles with their token; delivers to the owner's channels only",
     # fs-del: not a delete of owner data. The curator backs a skill up to
     # tar.gz and MOVES it to .archive/; the only unlink is a temp file being
     # cleaned up after a failed atomic write.
@@ -101,6 +102,7 @@ PACK_OWNED_ACTIONS: dict[str, str] = {
     "calendar_sync": "calendar",
     "derive_world_facts": "calendar",
     "compile_cv": "cv",
+    "council_reminders": "council",
 }
 
 # ── Dangerous-surface markers ───────────────────────────────────────────────

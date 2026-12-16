@@ -127,6 +127,12 @@ RULES: tuple[Rule, ...] = (
     # history through ``record``; they never act. Only their ``observe/surfaces/``
     # slice (the ``lhassa observe`` CLI) may compose a shell.
     Rule("observe-isolation", frozenset({"observe"}), frozenset(SHELLS)),
+    # The Council pack's inner modules (client, policy, history, reads, writes,
+    # governance, circles, capture parsing) are adapters over core, security and
+    # tools; everything that composes a shell (the `lhassa council` CLI, the
+    # /council command, the Telegram capture hook, the reminder action) lives in
+    # ``council/surfaces/``.
+    Rule("council-isolation", frozenset({"council"}), frozenset(SHELLS)),
     # The review engine (deterministic pre-flight rules and the hook adapters) is a
     # stdlib-only tool that must start fast inside a git hook; the `lhassa review`
     # CLI sub-app lives in cli/review_cmds.py, so the engine never imports a shell.

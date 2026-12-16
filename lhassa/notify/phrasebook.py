@@ -94,6 +94,11 @@ PHRASES: dict[str, str] = {
     "research_reply": "I looked that up",
     # ── Reminders ────────────────────────────────────────────────────────────
     "send_reminder": "I sent a reminder",
+    # ── Council (the lhassa-council pack) ──────────────────────────────────
+    "council_capture": "I added to Council",
+    "council_complete_task": "I updated a Council task",
+    "council_guarded": "I made the approved change in Council",
+    "council_reminders": "I checked your circles for reminders",
 }
 
 # Actions whose action-result is better framed as "I learned something: "

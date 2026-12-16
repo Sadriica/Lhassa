@@ -14,6 +14,7 @@ members = [
     "lhassa-api",
     "lhassa-bench",
     "lhassa-calendar",
+    "lhassa-council",
     "lhassa-cv",
     "lhassa-ledger",
     "lhassa-observe",
@@ -1179,6 +1180,21 @@ requires-dist = [
 name = "lhassa-calendar"
 version = "0.8.0"
 source = { editable = "packages/lhassa-calendar" }
+dependencies = [
+    { name = "httpx" },
+    { name = "lhassa" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx", specifier = ">=0.27.0" },
+    { name = "lhassa", editable = "." },
+]
+
+[[package]]
+name = "lhassa-council"
+version = "0.1.0"
+source = { editable = "packages/lhassa-council" }
 dependencies = [
     { name = "httpx" },
     { name = "lhassa" },
