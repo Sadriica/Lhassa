@@ -37,7 +37,7 @@ def test_a_destructive_word_beats_the_table():
 
 
 def test_scope_tables_cover_every_known_tool():
-    assert set(policy.TOOL_SCOPES) == policy.READ_TOOLS - {"list_circles"} | policy.WRITE_TOOLS
+    assert set(policy.TOOL_SCOPES) == policy.READ_TOOLS | policy.WRITE_TOOLS
 
 
 def test_missing_scopes():

@@ -20,7 +20,7 @@ import re
 
 READ_TOOLS = frozenset({
     "today_overview", "list_tasks", "list_events", "search_notes", "get_note",
-    # Circles are not in Council's token API yet (see circles.py); read-only if they arrive.
+    # Circles: Council 0.12.1 and later, behind the circles:read scope.
     "list_circles",
 })
 WRITE_TOOLS = frozenset({"create_task", "create_note", "update_task_status"})
@@ -41,11 +41,12 @@ TOOL_SCOPES: dict[str, tuple[str, ...]] = {
     "create_task": ("tasks:write",),
     "update_task_status": ("tasks:write",),
     "create_note": ("notes:write",),
+    "list_circles": ("circles:read",),
 }
 
 #: What `lhassa council connect` asks the owner to tick when creating the token.
 REQUIRED_SCOPES = ("tasks:read", "events:read", "tasks:write", "notes:write")
-OPTIONAL_SCOPES = ("notes:read",)
+OPTIONAL_SCOPES = ("notes:read", "circles:read")
 
 
 def classify(tool: str) -> str:

@@ -47,7 +47,7 @@ One `today_overview` call (cached for `LHASSA_COUNCIL_CACHE_TTL`, 600 s, and bac
 - **The Waybar widget.** The state file gets a small `packs.council` block, numbers and one time only (`tasks_due`, `events_left`, `next_event` as HH:MM), never a title (see `doc/waybar.md`). The tooltip shows one line: `3 tasks due, next event 15:00` (Spanish with `LHASSA_WAYBAR_LANG=es`).
 - **Reminders.** Circle birthdays (within `LHASSA_COUNCIL_BIRTHDAY_DAYS`, 7) and contact cadence that is overdue appear in the digest, and `lhassa council reminders` lists them. The `council_reminders` action delivers each one once; schedule it with `lhassa task add council_reminders --every daily`.
 
-  **This part is waiting on Council.** In 0.12.0 the token API has no circles tool and no circles scope, so there is nothing to read yet. The pack asks Council which tools the token has and only calls `list_circles` when it exists (the shape it expects is documented in `lhassa/council/circles.py`); until then reminders are simply empty. The date logic is tested on its own.
+  **Needs Council 0.12.1 or later and the `circles:read` scope.** Council exposes `list_circles` behind that scope; tick it when creating the token. The pack asks Council which tools the token has and only calls `list_circles` when it exists, so with an older Council or a token without the scope reminders are simply empty. The date logic is tested on its own.
 
 ## What it writes, and under which policy
 
