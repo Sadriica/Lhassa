@@ -281,6 +281,8 @@ An unknown key or an invalid value is refused with the settings service's own
 error, never silently accepted.
 
 ### `/cv <job posting>` (+ the document bridge)
+
+> **Frozen** since the 2026-11-24 decision (see [`decisions.md`](decisions.md)): the `/cv` bridge gets no new investment. It stays in the tree, tested, with bug fixes.
 The "Impossible-to-reject CV" work-flow, driven entirely from chat; not a
 plain-string command, so it is an inbound hook (the cv pack's
 `cv/surfaces/chat.py`, through `notify/inbound_hooks.py`) the chat engine

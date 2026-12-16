@@ -156,8 +156,7 @@ def status_cmd(
         False, "--json", help="Emit the full overview aggregate as one JSON document."
     ),
 ) -> None:
-    """The whole brain at a glance (alias ``overview``): brains, skills, pending
-    approvals, today's cost, health and recent activity. Offline + LLM-free."""
+    """The whole brain at a glance (alias: overview): brains, skills, pending approvals, today's cost, health and recent activity. Offline + LLM-free."""
     data = load_overview()
     if json_out:
         _dump_json(data)
@@ -249,8 +248,7 @@ def run_beat() -> dict:
 def beat_cmd(
     json_out: bool = typer.Option(False, "--json", help="Emit the beat summary as JSON."),
 ) -> None:
-    """Run one heartbeat tick; exactly what the systemd timer runs. Deterministic,
-    $0; advances the brain one step and prints the summary."""
+    """Run one heartbeat tick; exactly what the systemd timer runs. Deterministic, $0; advances the brain one step and prints the summary."""
     summary = run_beat()
     if json_out:
         _dump_json(summary)
@@ -304,8 +302,7 @@ def watch_cmd(
     interval: float = typer.Option(3.0, "--interval", help="Seconds between refreshes."),
     n: int = typer.Option(12, "--n", help="How many recent episodes to show."),
 ) -> None:
-    """Tail the brain's recent activity; a periodic re-render of the latest
-    episodes (Ctrl-C to stop). ``--once`` renders a single frame and exits."""
+    """Tail the brain's recent activity; a periodic re-render of the latest episodes (Ctrl-C to stop). --once renders a single frame and exits."""
     out = _out()
     try:
         while True:
@@ -432,7 +429,7 @@ def _register_serve_fallback(app: "typer.Typer") -> None:
 def register(app: "typer.Typer") -> None:
     """Attach the action commands to the main Typer app."""
     app.command("status")(status_cmd)
-    app.command("overview")(status_cmd)
+    app.command("overview", hidden=True)(status_cmd)  # alias; kept out of the top-level help
     app.command("version")(version_cmd)
     _register_serve_fallback(app)
     app.command("beat")(beat_cmd)

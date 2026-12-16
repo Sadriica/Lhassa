@@ -5,18 +5,19 @@
 # and exits. Observers only read; they write daily JSONL files under
 # $LHASSA_RECORDS_DIR/<instance>/observe/. See doc/observe.md.
 #
-# Example only: nothing installs or enables this for you. To install it as a USER
-# unit, from the checkout:
-#   mkdir -p ~/.config/systemd/user
-#   cp scripts/systemd/lhassa-observe.service ~/.config/systemd/user/
+# Opt-in: scripts/install.sh does not install this unit. From the checkout:
+#   make install-observe
+# which copies it into ~/.config/systemd/user/ with %h/Code/lhassa rewritten to
+# this checkout's real path (the same rewrite scripts/install.sh applies), then
+# enables it. By hand, rewrite the path yourself, then:
 #   systemctl --user daemon-reload
 #   systemctl --user enable --now lhassa-observe.service
 #   lhassa observe status                        # what is alive
 #   journalctl --user -u lhassa-observe -f       # watch it
 #
-# %h is your home. The paths below are the Witara umbrella layout
-# (~/Code/witara/products/lhassa/app); change them if your checkout or venv live
-# elsewhere. The sway observer needs SWAYSOCK: import it into the user manager
+# %h is your home. The paths below use the repo default (%h/Code/lhassa); the
+# install rewrite swaps it for the checkout's real location, so any layout works.
+# The sway observer needs SWAYSOCK: import it into the user manager
 # from your sway config (`systemctl --user import-environment SWAYSOCK`) or add an
 # Environment=SWAYSOCK=... line. Without it the sway observer stays inactive.
 [Unit]
@@ -25,8 +26,8 @@ After=graphical-session.target
 
 [Service]
 Type=simple
-WorkingDirectory=%h/Code/witara/products/lhassa/app
-ExecStart=%h/Code/witara/products/lhassa/app/.venv/bin/lhassa observe run
+WorkingDirectory=%h/Code/lhassa
+ExecStart=%h/Code/lhassa/.venv/bin/lhassa observe run
 Restart=on-failure
 RestartSec=10
 # Observers only read. Keep the unit from gaining anything else.

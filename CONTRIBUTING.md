@@ -109,8 +109,63 @@ make lint      # ruff
 make check     # validate the environment, no API calls
 ```
 
-A single test file: `uv run --extra dev python -m pytest tests/test_x.py`.
+A single test file: `uv run --all-packages --extra dev python -m pytest tests/test_x.py`.
 CI runs the suite, ruff, dashboard lint and the Playwright E2E on every PR.
+
+## Agent quickstart
+
+For a coding agent (or a person in a hurry) starting work in this repo.
+
+**Set up and check.**
+
+```bash
+uv sync --all-packages --extra dev                # core + every pack + test tools
+uv run --all-packages --extra dev pytest          # the suite (or: make test)
+uv run --all-packages --extra dev ruff check .    # lint (or: make lint)
+```
+
+`uv sync` is *exact*: it removes anything in `.venv` that the lockfile and the
+chosen extras do not name, including packages installed by hand. Never run a
+plain `uv sync` in this checkout; it also drops every pack. The voice pack's
+heavy dependencies (pipecat, torch) sit behind its `runtime` extra, so add
+`--all-extras` (or `--extra runtime`) to the sync when you need them. The suite
+does not need them.
+
+**Voice and wording rules.**
+
+- Anything Lhassa says to its owner is first person, calm and honest. Product
+  text about it is third person. Lhassa is an "it" in code and docs.
+- Machine-voice leads come from `lhassa/persona.py`: `Done: ` / `Listo: ` for an
+  action result, and `Waiting on your word: ` for an approval. Reuse them; do not
+  invent new leads.
+- No em dashes anywhere in the tree (`lhassa review` flags them). Use a colon,
+  a semicolon or a full stop.
+- No AI attribution in commits, files or docs. English in code and docs;
+  `README.es.md` mirrors `README.md` and must be kept in sync.
+- Never push, and never create remotes, without the owner's explicit request.
+- No personal paths, emails or machine details in committed content.
+
+**What is frozen.** Voice, the terminal UI, calendar and cv get no new
+investment; they stay in the tree, tested, with bug fixes. Telegram stays as it
+is. The organisation layer (Phase 7) is maintained but not extended. The
+reasoning and dates are in [`doc/decisions.md`](doc/decisions.md).
+
+**Layout.**
+
+- `lhassa/` is core. It never imports a pack; a pack registers itself through
+  the `lhassa.plugins` entry-point group. Layer rules are enforced by tests
+  ([`doc/architecture-layers.md`](doc/architecture-layers.md)).
+- `packages/lhassa-<name>/` holds the eleven packs: `api`, `bench`, `calendar`,
+  `council`, `cv`, `ledger`, `observe`, `research`, `telegram`, `tui`, `voice`.
+  Each has `src/lhassa/<sub>/pack.py` and its own `tests/`. The contract is in
+  [`packages/README.md`](packages/README.md).
+- `tests/` covers core; `dashboard/` is the React UI; `scripts/` holds the
+  installer, the git hooks and the systemd units (`scripts/systemd/`).
+
+**Where docs live.** [`doc/README.md`](doc/README.md) is the index. Decisions go
+in `doc/decisions.md` (newest first, dated), the CLI in `doc/cli.md`, settings
+in `doc/configuration.md`, the pack and product docs in their own files under
+`doc/`. When you change behaviour, change the doc in the same commit.
 
 ## Commit style
 

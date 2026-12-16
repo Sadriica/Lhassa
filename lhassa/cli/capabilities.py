@@ -382,7 +382,7 @@ def capabilities_cmd(
         False, "--json", help="Emit the full capability object as one JSON document."
     ),
 ) -> None:
-    """Show what Lhassa has wired and what is on/off (alias: ``doctor``).
+    """Show what Lhassa has wired and what is on/off (alias: doctor).
 
     Offline and LLM-free: lists every registry's registered names, which harnesses
     are installed and which channels are configured/active, the routine provider,

@@ -236,3 +236,16 @@ def test_subcommand_not_routed_to_chat(tmp_path, monkeypatch):
         res = runner.invoke(app, ["tools", "--json"])
     assert res.exit_code == 0
     m.assert_not_called()
+
+
+def test_top_level_help_hides_aliases_and_leaks_no_backticks():
+    result = runner.invoke(app, ["--help"])
+    assert result.exit_code == 0
+    out = result.output
+    assert "``" not in out
+    lines = [ln.split()[1] for ln in out.splitlines() if ln.startswith("│ ") and len(ln.split()) > 1]
+    assert "status" in lines and "capabilities" in lines
+    assert "overview" not in lines and "doctor" not in lines
+    # the hidden aliases still work
+    assert runner.invoke(app, ["doctor", "--help"]).exit_code == 0
+    assert runner.invoke(app, ["overview", "--help"]).exit_code == 0

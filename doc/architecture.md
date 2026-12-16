@@ -7,7 +7,7 @@ A current, high-level map of the Lhassa "brain". For the full spec read
 
 ## What Lhassa is
 
-An identity-first core (a JARVIS) that runs the **do-and-sleep** loop; state on
+A personal governance runtime built as a temple of brains: an identity-first core that observes, records, reviews and governs the agents, files and machine it runs on, and runs the **do-and-sleep** loop; state on
 disk + a `step()` that advances it one tick, woken by a systemd **heartbeat** or
 the API. It **orchestrates** models and tools behind two stable interfaces rather
 than depending on any one of them: *build the brain, rent the body*. It is

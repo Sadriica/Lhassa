@@ -89,7 +89,7 @@ about the governance side that sits on top of them.
 | Layered memory: typed facts, working cache, semantic retrieval, FTS5 recall over past episodes | Power policy by context that acts (today a read-only advisor only suggests a profile; nothing changes the machine's power profile) |
 | Security: deny-by-default allowlist, quarantine for self-written code, Ed25519-signed tasks, approvals, append-only log | A queue for non-vital work, so the machine is not burned on it |
 | Swappable model providers (several hosted, one local) and harness adapters (`opencode`, `claude`, `codex`) | Access challenges: an external agent asking for a restricted folder is questioned, not silently allowed or denied |
-| Capability packs: `api`, `bench`, `calendar`, `cv`, `research`, `telegram`, `tui`, `voice`, `observe`, `ledger` | Training and distillation of Lhassa's own models |
+| Capability packs: `api`, `bench`, `calendar`, `cv`, `research`, `telegram`, `tui`, `voice`, `observe`, `ledger`, `council` | Training and distillation of Lhassa's own models |
 | History: an append-only run recorder (`lhassa/record`, `lhassa/harness/recorder.py`) and the agent audit ledger (`lhassa-ledger`) | Several machines reporting to one central server |
 | Deterministic pre-flight review: `lhassa review`, git hooks and a Claude Code hook | Organisations as first-class entities: several of them, with roles inside each and members that can be tasks, agents or applications, beyond today's single tree of brains |
 | Read-only observers (`lhassa-observe`: system, Sway, shell, files), off until you configure them | |
@@ -98,6 +98,9 @@ about the governance side that sits on top of them.
 | Approval queue maintenance: unanswered self-proposals expire by age or by cap, without counting as a decision | |
 | A measured benchmark of small local models on the task suite ([doc/small-models.md](doc/small-models.md)) | |
 | The `research` pack, with an adoption protocol that needs two approvals | |
+| The `council` pack: Council's tasks, events, notes and circle reminders in my digest and Waybar widget, and governed capture back into it (reads and low-risk writes allowed and audited, anything else parks in the approvals queue); needs Council 0.12.1 for circles ([doc/council.md](doc/council.md)) | |
+| A secret store for other services' tokens: `LHASSA_SECRET_<NAME>` in the environment, or a 0600 file under `~/.lhassa/secrets` (`LHASSA_SECRETS_DIR`); never in a config file, never logged ([doc/security.md](doc/security.md)) | |
+| MCP client headers: a `url` server in `mcp.json` can send headers whose values name a secret as `${secret:<name>}`; a literal credential header is refused and a missing secret fails the call ([doc/configuration.md](doc/configuration.md)) | |
 
 **Frozen, not deleted:** voice, the terminal UI, calendar and cv get no new
 investment. They stay in the tree, tested, and get bug fixes. Telegram stays as

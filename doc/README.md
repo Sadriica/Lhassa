@@ -1,6 +1,7 @@
 # Lhassa docs
 
-Lhassa is a persistent personal AI brain; build the brain, rent the body. It
+Lhassa is a personal, system-level governance runtime, built as a temple of
+brains and monks; build the brain, rent the body. It
 lives on one machine, thinks only when it is worth the spend, and orchestrates
 rented models and tools instead of being one. These docs are organized by what
 you are trying to do, not by subsystem.
@@ -18,6 +19,9 @@ you are trying to do, not by subsystem.
 - [`../packages/README.md`](../packages/README.md); the capability-pack contract: what a pack is, how it registers, how to install one.
 - [`boundaries.md`](boundaries.md); what is public code and what stays the owner's (read before committing anything).
 - [`research.md`](research.md); Lhassa's research line: the bench as tribunal, drafted notes.
+- [`review.md`](review.md); `lhassa review`, the deterministic pre-flight check (commits, text, em dashes, attribution).
+- [`small-models.md`](small-models.md); the measured benchmark of small local models on the task suite.
+- [`retirement-candidates.md`](retirement-candidates.md); capabilities proposed for retirement and the evidence behind each.
 - [`integrity.md`](integrity.md); the integrity watcher: executable architecture and sovereignty contracts.
 - [`narrative.md`](narrative.md); the narrative & voice book (the flag, the pillars, tone, vocabulary).
 - [`lhassa-brief.md`](lhassa-brief.md); the implementation spec, in Spanish.
@@ -36,6 +40,7 @@ you are trying to do, not by subsystem.
 - [`scheduler.md`](scheduler.md); recurring tasks, the heartbeat, deferred retries.
 - [`calendar.md`](calendar.md); connecting a calendar: ICS feeds or Microsoft Graph.
 - [`council.md`](council.md); connecting Council (tasks, events, notes): token, digest, Waybar, governed capture.
+- [`waybar.md`](waybar.md); the Waybar status-bar widget: state file, schema, config.
 - [`outlook.md`](outlook.md); Outlook email/calendar setup (Azure app registration).
 - [`examples.md`](examples.md); worked end-to-end scenarios.
 - [`voice-interaction.md`](voice-interaction.md); voice, an opt-in surface (off by default).

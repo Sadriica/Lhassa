@@ -1,5 +1,24 @@
 # Lhassa; decisions log
 
+## 2026-12-16. Circle reminders ship, and two earlier behaviours get written down
+
+- **Circle reminders are built.** Council 0.12.1 serves circles to a token behind
+  the `circles:read` scope (the tool is `list_circles`). The `lhassa-council` pack
+  asks Council which tools the token has and only calls `list_circles` when it
+  exists, so an older Council or a token without the scope gives empty reminders,
+  not an error. This closes the "not built" item in the 2026-12-15 entry below;
+  see [`council.md`](council.md).
+- **Approval expiry (written down, behaviour unchanged).** A self-proposal nobody
+  answered in 30 days (`approval_expiry_days`, `LHASSA_APPROVAL_EXPIRY_DAYS`) is
+  closed as rejected-by-timeout, and at most 20 stay pending per self-proposal
+  type (`approval_pending_cap`, `LHASSA_APPROVAL_PENDING_CAP`); the oldest beyond
+  the cap close as rejected-by-cap. `0` disables either. Neither counts as a
+  decision by the owner. Defaults are in `lhassa/config.py`.
+- **Waybar v2 (written down, behaviour unchanged).** The widget's state file
+  carries `SCHEMA_VERSION = 2` (`lhassa/views/waybar_state.py`): every v1 key is
+  kept so an old reader keeps working. The writer refreshes every 15 seconds
+  (`INTERVAL`) and right after an approval is resolved. See [`waybar.md`](waybar.md).
+
 ## 2026-12-15. Council becomes a pack: scoped token, remote MCP, governed capture
 
 Council (the owner's life-data hub) ships personal access tokens and a remote MCP

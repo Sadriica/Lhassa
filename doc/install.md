@@ -89,6 +89,7 @@ All units are **USER** units (under `systemctl --user`, never system-wide):
 | `lhassa-health.timer` → `.service` | oneshot timer | LLM-free PC-state health checks shortly after boot, then every 10 min. No tokens. |
 | `lhassa-monitor.service` | simple | The always-on `$0` "ear": a deterministic watch loop over episodes/health/flows/approvals that only alerts on notable events. Ships `LHASSA_MONITOR_ENABLED=1`; idle ticks cost zero tokens (a token is spent only under `LHASSA_MONITOR_THINK=1` + `LHASSA_ORG_LIVE=1`). |
 | `lhassa-telegram.service` | simple | Telegram inbound poller. Enabled only when `LHASSA_TELEGRAM_BOT_TOKEN` is set in `.env`; otherwise installed-but-disabled. |
+| `lhassa-observe.service` | simple | The read-only observers (`lhassa observe run`). Opt-in: `scripts/install.sh` does not install it; run `make install-observe`. With nothing enabled in `observe.json` it observes nothing and exits. See [`observe.md`](observe.md). |
 
 Individual units can also be installed via `make`: `make install-heartbeat`,
 `make install-health`, `make install-telegram`, `make install-monitor`,

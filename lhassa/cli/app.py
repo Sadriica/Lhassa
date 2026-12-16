@@ -343,7 +343,7 @@ _extra_cmds.register(app)
 
 # Attach `lhassa capabilities` (alias `doctor`): surface what's wired + on/off.
 app.command("capabilities")(_capabilities.capabilities_cmd)
-app.command("doctor")(_capabilities.capabilities_cmd)
+app.command("doctor", hidden=True)(_capabilities.capabilities_cmd)
 
 # Attach the `lhassa org` management sub-app (topology: 1..N brains + hierarchy).
 app.add_typer(_org_cmds.org_app, name="org")

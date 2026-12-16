@@ -122,6 +122,27 @@ the SAME objective verifiers the árbitro uses elsewhere; never an LLM judge;
 and prints a pass-rate/cost table. **`lhassa bench history`** lists past
 `bench_runs` rows (`--fixture`, `--subject`, `--limit`, default 50).
 
+## `lhassa observe`: the read-only observers
+
+Provided by the `lhassa-observe` pack. Observers only read; they write daily
+JSONL files to the history. With no `enabled` list in `~/.lhassa/observe.json`
+(or `LHASSA_OBSERVE_CONFIG`) and no flag, `run` observes nothing and exits. See
+[`observe.md`](observe.md).
+
+| Command | Purpose | Example |
+|---|---|---|
+| `observe run` | Run the enabled observers until interrupted. Flags: `--system`, `--sway`, `--shell`, `--files`, `--power-advisor`, `--interval` (system sample period, 5 to 3600 s), `--sway-titles`, `--shell-full` (both scrubbed and never-keep gated), `--duration` (stop after N seconds) | `lhassa observe run --system --duration 60` |
+| `observe status` | Which observers are active and when each last wrote an event | `lhassa observe status` |
+| `observe hook <bash\|zsh>` | Print the shell hook to source from your rc file; it is never installed for you | `lhassa observe hook bash` |
+| `observe example-config` | Print an example `observe.json`; nothing is written | `lhassa observe example-config` |
+| `observe power report` | The power advisor's proposals against your own choices: time, agreement, matrix, reasons (`--days`, `--window-min`, `--json`). The advisor only proposes; it never changes the profile | `lhassa observe power report --days 7` |
+
+## `lhassa action`: run a registered action
+
+| Command | Purpose | Example |
+|---|---|---|
+| `action run <name>` | Run a registered action through the allowlist (deny-by-default); exit 1 when it is denied or fails. `--param`/`-p key=value` (repeatable), `--json` | `lhassa action run power_mode -p profile=balanced --json` |
+
 ## `lhassa project`: the workspace entity
 
 A project is a named, TYPED unit of the owner's work (`kind`: `code` /
@@ -147,6 +168,8 @@ automatically by a $0 watchlist sense; see `doc/security.md` for the
 approval gate that guards the attach.
 
 ## `lhassa tui`: the brain in a terminal
+
+> **Frozen** since the 2026-11-24 decision (see [`decisions.md`](decisions.md)): the terminal UI gets no new investment. It stays in the tree, tested, with bug fixes.
 
 `lhassa tui` (the `lhassa-tui` pack, `packages/lhassa-tui`, module `lhassa.tui`;
 absent when the pack is not installed) launches a Textual terminal app with eight tabs (Overview / Projects /

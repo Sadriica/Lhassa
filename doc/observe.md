@@ -103,7 +103,7 @@ Install by hand (this project never edits your rc files). In `~/.bashrc`:
 
 ```bash
 # lhassa observe (interactive shells only; silent when the observer is not running)
-source ~/Code/witara/products/lhassa/app/packages/lhassa-observe/src/lhassa/observe/hooks/observe.bash
+source /path/to/your/lhassa/checkout/packages/lhassa-observe/src/lhassa/observe/hooks/observe.bash
 ```
 
 `lhassa observe hook bash` prints the same text. For zsh, source `observe.zsh`
@@ -116,16 +116,17 @@ existing one) and prepends/appends to `PROMPT_COMMAND`; bash 5 is recommended
 
 ## Running it as a service
 
-`scripts/systemd/lhassa-observe.service` is an example user unit (not installed
-by anything). Paths use the Witara layout (`%h/Code/witara/products/lhassa/app`).
+`scripts/systemd/lhassa-observe.service` is a user unit that nothing installs for
+you (`scripts/install.sh` skips it). Like the other units it uses the repo default
+path `%h/Code/lhassa`, which the install rewrites to your checkout's real location.
 
 ```bash
-mkdir -p ~/.config/systemd/user
-cp scripts/systemd/lhassa-observe.service ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now lhassa-observe.service
+make install-observe          # copies the unit with the path rewritten, then enables it
 lhassa observe status
 ```
+
+With nothing enabled in `observe.json` the service observes nothing and exits, so
+configure it first (`lhassa observe example-config`).
 
 For the sway observer the user manager needs `SWAYSOCK`
 (`systemctl --user import-environment SWAYSOCK` from your sway config).

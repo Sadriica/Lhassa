@@ -1,7 +1,7 @@
 # Getting started
 
-Lhassa is a persistent personal AI brain, not a chat window you open and
-close. It runs a **do-and-sleep** loop: state on disk plus a `step()` that
+Lhassa is a personal governance runtime, a temple of brains and monks, not a
+chat window you open and close. It runs a **do-and-sleep** loop: state on disk plus a `step()` that
 advances one tick at a time, woken every couple of minutes by a heartbeat
 timer or on demand from the CLI, Telegram or the dashboard. A routine day
 costs $0; most ticks are answered by deterministic checks, never a model;
@@ -18,7 +18,7 @@ visible on the dashboard.
 | [`uv`](https://docs.astral.sh/uv/) | Python toolchain; `uv sync` resolves the `.venv`. | Yes |
 | `node` + `npm` | Build the React/Vite dashboard (`npm ci && npm run build`). | Yes, for the dashboard |
 | `docker` | The containerized path + the installer's build/smoke test. | Only without `--no-docker` |
-| `tectonic` | LaTeX engine that compiles a tailored CV `.tex` into a PDF. Without it the CV bridge sends the raw `.tex`. | Optional |
+| `tectonic` | LaTeX engine that compiles a tailored CV `.tex` into a PDF. Without it the CV bridge sends the raw `.tex`. The CV bridge is frozen (see [`decisions.md`](decisions.md), 2026-11-24). | Optional |
 | `ccusage` | Cross-harness LLM-spend CLI for the dashboard cost panels. `npm install -g --prefix ~/.local ccusage`. Without it those panels show "unavailable". | Optional |
 
 For thinking, you need **one** LLM API key. Lhassa auto-detects the provider
@@ -63,7 +63,7 @@ heartbeat is already ticking on a timer.
 make install   # uv sync --all-packages --extra runtime + npm install && npm run build
 ```
 
-This is the laptop dev/voice workflow: it resolves the venv and builds the
+This is the laptop dev/voice workflow (voice is frozen since 2026-11-24, see [`decisions.md`](decisions.md); the `runtime` extra is only for it): it resolves the venv and builds the
 dashboard, but doesn't install any systemd units or start anything long-running;
 you run things yourself as you go (`make run`, `make dev`, `lhassa serve`,
 `lhassa beat`, ...). See the Makefile targets: `make test`, `make lint`,

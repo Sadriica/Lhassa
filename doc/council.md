@@ -2,7 +2,7 @@
 
 Council is the owner's life-data hub: tasks, events, notes, circles, finance. The `lhassa-council` pack (`packages/lhassa-council`) connects Lhassa to it with a scoped personal access token and Council's remote MCP server (`https://api.witara.site/api/mcp`, Streamable HTTP). Lhassa reads today's tasks, events and focus into the digest and the Waybar widget, and captures tasks and notes into Council from the CLI and Telegram, under policies.
 
-Council is a separate product with its own docs: `docs/api/tokens.md` and `docs/api/mcp.md` in its repo list the scopes and tools this page refers to. The pack was written against Council 0.12.0 (personal access tokens, MCP, webhooks, notes sync).
+Council is a separate product with its own docs: `docs/api/tokens.md` and `docs/api/mcp.md` in its repo list the scopes and tools this page refers to. The pack was written against Council 0.12.1 (personal access tokens, MCP, webhooks, notes sync).
 
 ## Connect it
 

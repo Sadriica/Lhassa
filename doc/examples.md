@@ -115,6 +115,8 @@ remember: my new phone number is +34 600 123 456
 /cv Senior backend engineer at a fintech, Python/Postgres, remote
 ```
 
+> `/cv` is frozen since the 2026-11-24 decision (see [`decisions.md`](decisions.md)): no new investment, kept and tested.
+
 ---
 
 ## Work-flow examples (`lhassa flows`)

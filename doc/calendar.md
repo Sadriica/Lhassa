@@ -1,5 +1,7 @@
 # Calendar; two ways to connect
 
+> **Frozen** since the 2026-11-24 decision (see [`decisions.md`](decisions.md)): calendar gets no new investment. It stays in the tree, tested, with bug fixes.
+
 Lhassa can read your calendar into `/today` and the daily briefing, and turn a
 reminder into a calendar event. There are **two paths**: pick the one your
 account allows. If you're unsure which fits, just ask Lhassa (`/ai how do I

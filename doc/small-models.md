@@ -80,7 +80,7 @@ Runtimes considered:
   terms, word budget), `json_fields` (parse the JSON, then check values, list
   sizes and "owner and keyword in the same item"). Each fixture carries a
   `reference` answer that must pass and, for tricky cases, `bad` answers that
-  must fail (`tests/test_task_fixtures.py`, no model needed).
+  must fail (`packages/lhassa-bench/tests/test_task_fixtures.py`, no model needed).
 - **Strictness**: a label task passes only if the answer is the label and
   nothing else. We also report a **lenient** column: the first non-empty line
   alone is scored. The gap between strict and lenient is format obedience

@@ -1,6 +1,6 @@
 # Coverage baseline
 
-The project had 2651 tests and no coverage measurement. `make cov` runs the
+The project had 2651 tests and no coverage measurement when the baseline below was taken (2026-08-04). The suite today is 3688 passed, 1 skipped, 2 deselected (`make test`, 2026-12-16, every pack installed); the percentages below have not been re-measured. `make cov` runs the
 same unit suite `make test` runs (pytest respects `pyproject.toml`'s
 `addopts = -m "not integration"`, so this is over the unit suite, not the
 live-CLI integration test) instrumented with `pytest-cov`, writing a terminal

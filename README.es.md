@@ -88,7 +88,7 @@ apoya en ellos.
 | Memoria por capas: hechos tipados, caché de trabajo, recuperación semántica, recall FTS5 sobre episodios pasados | Política de energía por contexto que actúa (hoy un asesor de solo lectura solo sugiere un perfil; nada cambia el perfil de energía de la máquina) |
 | Seguridad: allowlist deny-by-default, cuarentena para el código auto-escrito, tareas firmadas con Ed25519, aprobaciones, log append-only | Una cola para el trabajo no vital, para no quemar la máquina con él |
 | Proveedores de modelos intercambiables (varios alojados, uno local) y adaptadores de harness (`opencode`, `claude`, `codex`) | Desafíos de acceso: un agente externo que pide una carpeta restringida es interrogado, no permitido ni negado en silencio |
-| Capability packs: `api`, `bench`, `calendar`, `cv`, `research`, `telegram`, `tui`, `voice`, `observe`, `ledger` | Entrenamiento y destilación de modelos propios de Lhassa |
+| Capability packs: `api`, `bench`, `calendar`, `cv`, `research`, `telegram`, `tui`, `voice`, `observe`, `ledger`, `council` | Entrenamiento y destilación de modelos propios de Lhassa |
 | Historial: un registrador de runs append-only (`lhassa/record`, `lhassa/harness/recorder.py`) y el libro mayor de auditoría de agentes (`lhassa-ledger`) | Varias máquinas que reportan a un servidor central |
 | Revisión previa determinista: `lhassa review`, hooks de git y un hook de Claude Code | Organizaciones como entidades de primera clase: varias, con roles dentro de cada una y miembros que pueden ser tareas, agentes o aplicaciones, más allá del árbol único de cerebros de hoy |
 | Observadores de solo lectura (`lhassa-observe`: sistema, Sway, shell, archivos), apagados hasta que los configuras | |
@@ -97,6 +97,9 @@ apoya en ellos.
 | Mantenimiento de la cola de aprobaciones: las autopropuestas sin respuesta caducan por antigüedad o por tope, sin contar como decisión | |
 | Un banco medido de modelos locales pequeños sobre la suite de tareas ([doc/small-models.md](doc/small-models.md)) | |
 | El pack `research`, con un protocolo de adopción que exige dos aprobaciones | |
+| El pack `council`: las tareas, eventos, notas y recordatorios de círculos de Council en mi digest y mi widget de Waybar, y captura gobernada hacia él (las lecturas y las escrituras de bajo riesgo se permiten y se auditan, todo lo demás queda en la cola de aprobaciones); los círculos requieren Council 0.12.1 ([doc/council.md](doc/council.md)) | |
+| Un almacén de secretos para los tokens de otros servicios: `LHASSA_SECRET_<NOMBRE>` en el entorno, o un archivo 0600 bajo `~/.lhassa/secrets` (`LHASSA_SECRETS_DIR`); nunca en un archivo de configuración, nunca en logs ([doc/security.md](doc/security.md)) | |
+| Cabeceras en el cliente MCP: un servidor `url` de `mcp.json` puede enviar cabeceras cuyo valor nombra un secreto como `${secret:<nombre>}`; una cabecera de credencial con valor literal se rechaza y un secreto ausente hace fallar la llamada ([doc/configuration.md](doc/configuration.md)) | |
 
 **Congelado, no borrado:** voz, la interfaz de terminal, calendario y cv no
 reciben inversión nueva. Siguen en el árbol, con tests y correcciones de

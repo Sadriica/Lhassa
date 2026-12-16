@@ -439,6 +439,35 @@ See `lhassa config list` for the live view; these are also editable at runtime v
 
 ---
 
+## MCP servers
+
+Lhassa can plug in remote tools through MCP. Servers are listed in
+`~/.config/lhassa/mcp.json` (override the path with `LHASSA_MCP_CONFIG_PATH`).
+Each discovered tool is exposed as `mcp__<server>__<tool>`; a missing file, a
+missing SDK or an unreachable server is logged and skipped, never fatal.
+
+```json
+{
+  "servers": {
+    "files":   {"type": "stdio", "command": ["mcp-server-filesystem", "/data"]},
+    "council": {"type": "url", "url": "https://api.witara.site/api/mcp",
+                "headers": {"Authorization": "Bearer ${secret:council_token}"}}
+  }
+}
+```
+
+A `url` server may carry `headers`. A header value refers to a secret as
+`${secret:<name>}`, resolved at call time from Lhassa's secret store: first the
+environment variable `LHASSA_SECRET_<NAME>` (upper case, read only), then the
+file `<secrets dir>/<name>` (mode 0600 in a 0700 directory). The directory is
+`~/.lhassa/secrets` unless `LHASSA_SECRETS_DIR` says otherwise. Names are
+lower-case `[a-z0-9_]`, up to 64 characters. A credential-bearing header
+(`Authorization`, `Cookie`, `X-Api-Key` and the like) with a literal value is
+refused, and a placeholder whose secret is missing fails the call, so nothing
+goes out unauthenticated or with a token in a config file.
+
+---
+
 ## Full .env Example
 
 ```dotenv

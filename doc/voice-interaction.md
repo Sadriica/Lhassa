@@ -1,5 +1,7 @@
 # Voice Interaction
 
+> **Frozen** since the 2026-11-24 decision (see [`decisions.md`](decisions.md)): voice gets no new investment. It stays in the tree, tested, with bug fixes.
+
 Voice is one **opt-in** surface among CLI / Telegram / dashboard; not the
 identity of the project (Lhassa is a brain that rents audio as one of its
 bodies, not a voice-first product). It is off
