@@ -26,7 +26,10 @@ widget shows "no brain" at once.
 Schema v2 adds, on top of every v1 key (a v1 reader keeps working, and a v2
 reader degrades on a v1 file): ``class`` (the verdict), ``agents``,
 ``attention``, ``system``, ``today`` and ``lhassa``. Only numbers and repo or
-workspace names go in (see :mod:`lhassa.views.waybar_collect`).
+workspace names go in (see :mod:`lhassa.views.waybar_collect`). A capability pack
+may add a small numbers-only block under ``packs`` through
+``extensions.register_waybar_section`` (the Council pack's open tasks and next
+event time); an absent or failing block is simply left out.
 
 Quiet bar: the file is rewritten only when its *relevant* content changes
 (temperature, CPU and battery are bucketed, the temperature class is latched
@@ -187,6 +190,7 @@ def build_state(snap: dict, now: "float | None" = None, url: str = DEFAULT_DASHB
         "today": extra.get("today") or {
             "events": 0, "commits": 0, "pushes": 0, "api_usd": 0.0, "top_repo": ""},
         "lhassa": extra.get("lhassa") or {"health": "", "digest_age_s": None, "model": ""},
+        "packs": extra.get("packs") or {},
     }
     payload["class"] = verdict(payload)
     return payload
@@ -279,6 +283,34 @@ def _lhassa_section(now: float) -> dict:
     return out
 
 
+#: Seconds one pack section may take before it is skipped for this refresh.
+PACK_SECTION_TIMEOUT_S = 3.0
+
+
+async def collect_pack_sections() -> dict:
+    """The blocks registered through ``extensions.register_waybar_section``.
+
+    Each is awaited on its own with a timeout; one that raises, times out or
+    returns something other than a non-empty dict is left out. Never raises.
+    """
+    out: dict = {}
+    try:
+        from lhassa.extensions import WAYBAR_SECTIONS
+
+        sections = WAYBAR_SECTIONS.items()
+    except Exception:
+        return out
+    for name, fn in sections.items():
+        try:
+            block = await asyncio.wait_for(fn(), timeout=PACK_SECTION_TIMEOUT_S)
+        except Exception as exc:  # includes the timeout
+            logger.debug("waybar pack section %s skipped: %s", name, exc)
+            continue
+        if isinstance(block, dict) and block:
+            out[str(name)] = block
+    return out
+
+
 class Publisher:
     """Builds the payload and writes it only when something relevant changed."""
 
@@ -343,6 +375,7 @@ class Publisher:
             approvals = await _pending_approvals(str(snap.get("instance_id") or ""))
             got = await asyncio.to_thread(self._collect_sync, snap, now)
             extra = self.assemble(snap, approvals, got, now)
+            extra["packs"] = await collect_pack_sections()
             url = dashboard_url(getattr(Config, "api_host", ""), getattr(Config, "api_port", 7766))
             payload = build_state(snap, now=now, url=url, extra=extra)
             target = Path(path) if path is not None else state_path()

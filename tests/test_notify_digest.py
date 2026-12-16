@@ -337,3 +337,38 @@ def test_send_digest_never_raises_on_broken_signals(tmp_path, monkeypatch):
     # Should degrade, never raise.
     result = asyncio.run(digest.send_digest({}, config=_cfg(notify_channels="")))
     assert isinstance(result, str)
+
+
+# ── pack sections (extensions.register_digest_section) ──────────────────────────
+
+
+def test_pack_sections_add_lines_and_a_failing_one_never_costs_the_digest(tmp_path, monkeypatch):
+    from lhassa import extensions
+
+    asyncio.run(_init_db(tmp_path, monkeypatch))
+    _patch_signals(monkeypatch)
+
+    async def good(config, instance_id, slot):
+        return [f"📋 pack line for {instance_id} at {slot}"]
+
+    async def boom(config, instance_id, slot):
+        raise RuntimeError("down")
+
+    fresh = extensions.Registry("digest section")
+    fresh.register("good", good)
+    fresh.register("boom", boom)
+    monkeypatch.setattr(extensions, "DIGEST_SECTIONS", fresh)
+    monkeypatch.setattr(digest, "_digest_slot", lambda: "morning")
+
+    text = asyncio.run(digest.build_digest(_cfg()))
+    assert "📋 pack line for inst_personal at morning" in text
+    assert "boom" not in text
+
+
+def test_with_no_pack_sections_the_digest_is_unchanged(tmp_path, monkeypatch):
+    from lhassa import extensions
+
+    asyncio.run(_init_db(tmp_path, monkeypatch))
+    _patch_signals(monkeypatch)
+    monkeypatch.setattr(extensions, "DIGEST_SECTIONS", extensions.Registry("digest section"))
+    assert "pack line" not in asyncio.run(digest.build_digest(_cfg()))

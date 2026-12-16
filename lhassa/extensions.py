@@ -22,6 +22,10 @@ needs to reach the surfaces that used to be hard-wired:
 * :data:`PACK_MIGRATIONS` : pack name -> ordered ``Migration`` tuple, tracked
   per pack in the ``pack_schema`` table (independent of the core
   ``PRAGMA user_version`` track).
+* :data:`DIGEST_SECTIONS` : name -> ``async (config, instance_id, slot) ->
+  list[str]``; the lines a pack adds to the scheduled digest.
+* :data:`WAYBAR_SECTIONS` : name -> ``async () -> dict | None``; a small,
+  numbers-only block a pack adds to the Waybar state file under ``packs``.
 
 Factories are lazy on purpose: this module must stay importable without
 fastapi or typer, and a pack's surface module should only be imported by the
@@ -42,6 +46,10 @@ __all__ = [
     "CLI_APPS",
     "CLI_COMMANDS",
     "PACK_MIGRATIONS",
+    "DIGEST_SECTIONS",
+    "WAYBAR_SECTIONS",
+    "register_digest_section",
+    "register_waybar_section",
     "register_pack",
     "register_api_router",
     "register_cli_app",
@@ -64,6 +72,8 @@ API_ROUTERS: Registry[Callable[[], Any]] = Registry("api router")
 CLI_APPS: Registry[Callable[[], Any]] = Registry("cli app")
 CLI_COMMANDS: Registry[Callable[[], Any]] = Registry("cli command")
 PACK_MIGRATIONS: Registry[Sequence[Any]] = Registry("pack migrations")
+DIGEST_SECTIONS: Registry[Callable[..., Any]] = Registry("digest section")
+WAYBAR_SECTIONS: Registry[Callable[..., Any]] = Registry("waybar section")
 
 
 def register_pack(name: str, summary: str, module: str = "") -> PackInfo:
@@ -102,3 +112,22 @@ def register_cli_command(name: str, factory: Callable[[], Any]) -> Callable[[], 
 def register_pack_migrations(pack: str, migrations: Sequence[Any]) -> Sequence[Any]:
     """Declare a pack's own schema migrations, applied by ``core.db.init_db``."""
     return _register_once(PACK_MIGRATIONS, pack, tuple(migrations))
+
+
+def register_digest_section(name: str, fn: Callable[..., Any]) -> Callable[..., Any]:
+    """Add lines to the scheduled digest (``notify/digest.py``).
+
+    ``fn`` is ``async (config, instance_id, slot) -> list[str]`` and must degrade
+    to ``[]``; the digest also guards it, so a failing section never costs the
+    owner the digest.
+    """
+    return _register_once(DIGEST_SECTIONS, name, fn)
+
+
+def register_waybar_section(name: str, fn: Callable[..., Any]) -> Callable[..., Any]:
+    """Add a block to the Waybar state file (``views/waybar_state.py``).
+
+    ``fn`` is ``async () -> dict | None``: numbers and short labels only (see the
+    privacy rule in ``doc/waybar.md``), cheap, and cached by the pack itself.
+    """
+    return _register_once(WAYBAR_SECTIONS, name, fn)

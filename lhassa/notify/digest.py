@@ -380,6 +380,22 @@ async def _personal_agenda_section(config, slot: str) -> list[str]:
         return []
 
 
+async def _pack_sections(config, instance_id: str, slot: str) -> list[str]:
+    """Lines contributed by capability packs (``extensions.DIGEST_SECTIONS``).
+
+    Each section is guarded on its own: a failing one is omitted, never fatal.
+    """
+    from lhassa.extensions import DIGEST_SECTIONS
+
+    lines: list[str] = []
+    for name, fn in DIGEST_SECTIONS.items().items():
+        try:
+            lines.extend(str(line) for line in (await fn(config, instance_id, slot) or []))
+        except Exception as exc:
+            logger.debug(f"digest: pack section {name!r} unavailable: {exc}")
+    return lines
+
+
 async def build_digest(config: Optional[object] = None) -> str:
     """Compose the check-in digest. Deterministic; NEVER calls an LLM.
 
@@ -402,6 +418,7 @@ async def build_digest(config: Optional[object] = None) -> str:
     lines.extend(await _episodes_section(instance_id))
     lines.extend(_jobs_section())
     lines.extend(await _due_soon_section(instance_id))
+    lines.extend(await _pack_sections(cfg, instance_id, slot))
     lines.extend(await _personal_agenda_section(cfg, slot))
     lines.extend(await _owner_checkin_section(cfg, instance_id, slot))
     return "\n".join(lines)

@@ -661,3 +661,39 @@ def test_a_click_with_approvals_opens_the_dashboard(tmp_path):
     opened = []
     assert wb.click(str(path), {}, run=lambda *a, **k: None, opener=lambda u: opened.append(u) or True) == 0
     assert opened == ["http://127.0.0.1:7766/#approvals"]
+
+
+# ── the Council line (packs.council) ────────────────────────────────────────────
+
+
+def v2_state(**over):
+    base = state(v=2, agents={"window_s": 300, "total": 0, "hosts": {}, "sessions": []},
+                 attention={"count": 0, "items": []})
+    base.update(over)
+    return base
+
+
+def test_the_tooltip_shows_a_short_council_line(tmp_path):
+    out = render(tmp_path, v2_state(packs={"council": {"tasks_due": 3, "events_left": 2, "next_event": "15:00"}}))
+    assert "Council" in out["tooltip"]
+    assert "3 tasks due, next event 15:00" in out["tooltip"]
+
+
+def test_the_council_line_in_spanish(tmp_path):
+    out = render(tmp_path, v2_state(packs={"council": {"tasks_due": 0, "events_left": 0}}), env={"LHASSA_WAYBAR_LANG": "es"})
+    assert "nada para hoy, sin más eventos hoy" in out["tooltip"]
+
+
+@pytest.mark.parametrize("packs", [
+    {}, {"council": {}}, {"council": "x"}, {"council": {"tasks_due": "3"}}, {"council": {"tasks_due": True}},
+    {"other": {"tasks_due": 3}},
+])
+def test_a_missing_or_malformed_council_block_shows_nothing(tmp_path, packs):
+    out = render(tmp_path, v2_state(packs=packs))
+    assert "Council" not in out["tooltip"]
+
+
+def test_a_council_time_that_is_not_hh_mm_is_ignored(tmp_path):
+    out = render(tmp_path, v2_state(packs={"council": {"tasks_due": 1, "next_event": "<b>boss</b> call"}}))
+    assert "boss" not in out["tooltip"]
+    assert "1 tasks due" in out["tooltip"]

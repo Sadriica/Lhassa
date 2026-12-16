@@ -64,6 +64,11 @@ TEXTS = {
         "attention": "Needs your attention",
         "today": "Today",
         "lhassa": "Lhassa",
+        "council": "Council",
+        "council_due": "{n} tasks due",
+        "council_none": "nothing due",
+        "council_next": "next event {time}",
+        "council_no_event": "no more events today",
         "no_agents": "No active agents",
         "agents_short": "no agents",
         "machine": "Machine",
@@ -106,6 +111,11 @@ TEXTS = {
         "now": "Ahora",
         "attention": "Necesita tu atención",
         "today": "Hoy",
+        "council": "Council",
+        "council_due": "{n} tareas para hoy",
+        "council_none": "nada para hoy",
+        "council_next": "próximo evento {time}",
+        "council_no_event": "sin más eventos hoy",
         "lhassa": "Lhassa",
         "no_agents": "Ningún agente activo",
         "agents_short": "sin agentes",
@@ -340,6 +350,21 @@ def lhassa_lines(data, t):
     return lines
 
 
+def council_line(data, t):
+    """One short line from ``packs.council`` (numbers and an HH:MM only), or ``""``."""
+    block = section(section(data, "packs"), "council")
+    due = block.get("tasks_due")
+    if not isinstance(due, int) or isinstance(due, bool):
+        return ""
+    bits = [t["council_due"].format(n=due) if due else t["council_none"]]
+    nxt = block.get("next_event")
+    if isinstance(nxt, str) and re.match(r"^\d{2}:\d{2}$", nxt):
+        bits.append(t["council_next"].format(time=nxt))
+    elif block.get("events_left") == 0:
+        bits.append(t["council_no_event"])
+    return ", ".join(bits)
+
+
 def tooltip_v2(data, t, mode):
     def head(key):
         return "<b>%s</b>" % esc(t[key])
@@ -354,6 +379,9 @@ def tooltip_v2(data, t, mode):
     items = items_of(data)
     lines += ["  " + esc(item_text(i, t)) for i in items] if items else ["  " + esc(t["nothing"])]
     lines += ["", head("today"), "  " + esc(today_line(data, t))]
+    council = council_line(data, t)
+    if council:
+        lines += ["", head("council"), "  " + esc(council)]
     lh = lhassa_lines(data, t)
     if lh:
         lines += ["", head("lhassa")] + ["  " + esc(x) for x in lh]

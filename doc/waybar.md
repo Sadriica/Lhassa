@@ -61,6 +61,7 @@ approvals) in the new script.
 | `system` | `power_mode`, `temp_c`, `temp_level`, `cpu_pct`, `battery_pct`, `charging`, `suggestion`: `null`, or `{suggested, current, reasons, since}` when the opt-in power advisor is running (see below). |
 | `today` | `events`, `commits`, `pushes`, `api_usd`, `top_repo`. |
 | `lhassa` | `health` (worst level of the last digest), `digest_age_s`, `model` (only when the local seat is Ollama). |
+| `packs` | Small numbers-only blocks that capability packs register (`extensions.register_waybar_section`); `{}` when none. Today: `packs.council` = `tasks_due`, `events_left`, `next_event` (`HH:MM`), never a title. An older reader ignores the key. |
 
 ### The power suggestion (`system.suggestion`)
 
@@ -106,8 +107,10 @@ temperature, CPU and battery.
 **Tooltip of the icon**, four sections: *Now* (agents by repo, machine),
 *Needs your attention* (each item with its origin), *Today* (events, commits,
 pushes, API spend, most active repo) and *Lhassa* (health, last digest, local
-model; omitted when there is nothing to say). Spanish when `LHASSA_WAYBAR_LANG`
-or `$LANG` starts with `es`.
+model; omitted when there is nothing to say). When the Council pack is connected
+a *Council* section appears between *Today* and *Lhassa* with one line, for example
+`3 tasks due, next event 15:00` (see [`council.md`](council.md)). Spanish when
+`LHASSA_WAYBAR_LANG` or `$LANG` starts with `es`.
 
 ### Privacy
 

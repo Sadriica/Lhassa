@@ -65,7 +65,7 @@ V1_KEYS = {
 
 def test_build_state_shape():
     payload = waybar_state.build_state(SNAP, now=1000.0, url="http://127.0.0.1:7766")
-    v2 = {k: payload.pop(k) for k in ("class", "agents", "attention", "system", "today", "lhassa")}
+    v2 = {k: payload.pop(k) for k in ("class", "agents", "attention", "system", "today", "lhassa", "packs")}
     assert v2["class"] == "warn"
     assert v2["attention"] == {"count": 0, "items": []}  # the writer fills these in
     assert v2["system"]["suggestion"] is None  # the slot for Lhassa's profile suggestion exists
@@ -435,3 +435,43 @@ async def test_privacy_end_to_end_only_numbers_and_names(tmp_path, monkeypatch):
     assert data["agents"]["total"] == 2 and data["agents"]["hosts"] == {"claude-code": 2}
     assert sorted(s["repo"] for s in data["agents"]["sessions"]) == ["", "alpha"]
     assert data["system"]["power_mode"] == "saver" and data["system"]["temp_c"] == 55.0
+
+
+# ── pack blocks (extensions.register_waybar_section) ──────────────────────────
+
+
+async def test_pack_sections_are_collected_and_a_failing_one_is_left_out(monkeypatch):
+    from lhassa import extensions
+
+    async def good():
+        return {"tasks_due": 3, "next_event": "15:00"}
+
+    async def boom():
+        raise RuntimeError("down")
+
+    async def empty():
+        return {}
+
+    async def slow():
+        await asyncio.sleep(1)
+        return {"x": 1}
+
+    fresh = extensions.Registry("waybar section")
+    for name, fn in (("good", good), ("boom", boom), ("empty", empty), ("slow", slow)):
+        fresh.register(name, fn)
+    monkeypatch.setattr(extensions, "WAYBAR_SECTIONS", fresh)
+    monkeypatch.setattr(waybar_state, "PACK_SECTION_TIMEOUT_S", 0.05)
+    assert await waybar_state.collect_pack_sections() == {"good": {"tasks_due": 3, "next_event": "15:00"}}
+
+
+async def test_the_written_state_carries_the_packs_block(tmp_path, gathered, monkeypatch):
+    async def fake():
+        return {"council": {"tasks_due": 2, "events_left": 1, "next_event": "15:00"}}
+
+    monkeypatch.setattr(waybar_state, "collect_pack_sections", fake)
+    pub = make_publisher([1000.0])
+    target = tmp_path / "w.json"
+    await pub.refresh(target)
+    assert json.loads(target.read_text())["packs"] == {
+        "council": {"tasks_due": 2, "events_left": 1, "next_event": "15:00"}
+    }
