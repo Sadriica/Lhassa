@@ -243,9 +243,14 @@ def test_top_level_help_hides_aliases_and_leaks_no_backticks():
     assert result.exit_code == 0
     out = result.output
     assert "``" not in out
-    lines = [ln.split()[1] for ln in out.splitlines() if ln.startswith("│ ") and len(ln.split()) > 1]
-    assert "status" in lines and "capabilities" in lines
-    assert "overview" not in lines and "doctor" not in lines
+    # Read the command table from Click, not from the rendered help: CI renders
+    # Rich panels without box characters, so parsing the text is not portable.
+    import typer.main
+
+    group = typer.main.get_command(app)
+    visible = {name for name, cmd in group.commands.items() if not cmd.hidden}
+    assert "status" in visible and "capabilities" in visible
+    assert "overview" not in visible and "doctor" not in visible
     # the hidden aliases still work
     assert runner.invoke(app, ["doctor", "--help"]).exit_code == 0
     assert runner.invoke(app, ["overview", "--help"]).exit_code == 0
