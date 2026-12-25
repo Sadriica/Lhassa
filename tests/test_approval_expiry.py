@@ -28,10 +28,10 @@ def brain(tmp_path, monkeypatch):
     return db
 
 
-def _add(db, tipo, age_days, payload=None, estado="pendiente"):
+def _add(db, tipo, age_days, payload=None, estado="pendiente", now=None):
     async def go():
         ap_id = await db.add_approval(INST, tipo, payload or {"accion": tipo}, estado=estado)
-        created = (NOW - timedelta(days=age_days)).isoformat()
+        created = ((now or NOW) - timedelta(days=age_days)).isoformat()
         import sqlite3
 
         con = sqlite3.connect(db.DB_PATH)
@@ -133,8 +133,10 @@ def test_cli_expire_and_the_bare_list_still_works(brain, monkeypatch):
     from lhassa.config import Config
 
     monkeypatch.setattr(Config, "instance_id", INST)
-    old = _add(brain, "retire_capability", 99)
-    _add(brain, "retire_capability", 1)
+    # The CLI reads the real clock, so these ages are relative to it, not to NOW.
+    real_now = datetime.now(timezone.utc)
+    old = _add(brain, "retire_capability", 99, now=real_now)
+    _add(brain, "retire_capability", 1, now=real_now)
     runner = CliRunner()
 
     listed = runner.invoke(app, ["approvals", "--json"])
