@@ -22,6 +22,7 @@ from loguru import logger
 from lhassa.observe.config import ALL_OBSERVERS, ObserveConfig
 from lhassa.observe.files import FilesObserver
 from lhassa.observe.power_advisor import DEFAULT_TLP_CONF, PowerAdvisorObserver, suggestion_path
+from lhassa.observe.power_effects import Effects, SystemEffects
 from lhassa.observe.shell import ShellObserver, runtime_dir
 from lhassa.observe.sway import SwayObserver
 from lhassa.observe.system import SystemObserver
@@ -48,6 +49,7 @@ class Coordinator:
         swaysock: Optional[str] = None,
         tlp_conf: str | Path = DEFAULT_TLP_CONF,
         power_out: Optional[Path] = None,
+        effects: Optional[Effects] = None,
         clock: Callable[[], float] = time.time,
         status_every: float = STATUS_EVERY,
     ) -> None:
@@ -59,6 +61,7 @@ class Coordinator:
         self.proc_root, self.sys_root, self.swaysock = proc_root, sys_root, swaysock
         self.tlp_conf = tlp_conf
         self.power_out = power_out if power_out is not None else suggestion_path()
+        self.effects: Effects = effects if effects is not None else SystemEffects()
         self._clock = clock
         self.state: dict[str, dict[str, str]] = {}
         self.writers: dict[str, ObserveWriter] = {}
@@ -83,7 +86,7 @@ class Coordinator:
             power = PowerAdvisorObserver(
                 pw, self.cfg.power, proc_root=self.proc_root, sys_root=self.sys_root,
                 tlp_conf=self.tlp_conf, out_path=self.power_out, clock=self._clock,
-                on_state=self._setter("power"),
+                on_state=self._setter("power"), effects=self.effects,
             )
             self._observers["power"] = power
         for name in ALL_OBSERVERS:

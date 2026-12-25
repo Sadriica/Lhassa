@@ -134,7 +134,7 @@ For the sway observer the user manager needs `SWAYSOCK`
 ## The power advisor (proposes, never acts)
 
 An opt-in observer that watches what you are doing and works out which power
-profile (`saver`, `balanced`, `performance`) it *would* propose, and why. It never
+profile (`saver`, `balanced`, `performance`, and `cool` in a thermal emergency) it *would* propose, and why. It never
 changes the profile: it runs no process, calls no action and writes nothing under
 `/etc` (a test enforces this). Your own changes are your decisions; they are
 recorded as feedback so that after a trial period a report says where the proposals
@@ -162,7 +162,7 @@ default table can be extended per category in `power_advisor.categories`.
 
 | Proposal | When | Hysteresis |
 | --- | --- | --- |
-| `saver` | package temperature at or above 90 C for 60 s ("thermal relief") | none |
+| `cool` | package temperature at or above 90 C for 60 s ("thermal relief"); `saver` when the installed `power-mode` has no `cool` mode | none |
 | `saver` | battery below 15 % and not on AC | none |
 | `saver` | battery below 30 % and not on AC | 10 min |
 | `saver` | idle 10 min: smoothed CPU under 10 % and, with sway, no focus change | 10 min |
@@ -180,6 +180,15 @@ The change is to what is *proposed*; the advisor still never changes the profile
 Set `"default_profile": "balanced"` (or `"performance"`) in the `power_advisor`
 section to restore the old behaviour. The measurement continues for another week
 under the new rule so the report can show whether agreement improves.
+
+**`cool` and the thermal rule.** `power-mode cool` is the emergency mode: turbo and
+HWP dynamic boost off, a 60 % CPU cap, EPP `power`, the `quiet` platform profile, the
+same on AC and battery (`saver` keeps turbo and a full cap on AC, so it does not cool
+a plugged-in laptop). The thermal rule is checked first and ignores usage, app
+category, AC and idle. At start the observer reads `power-mode --help` once (it runs
+nothing else, and never as root) and caches whether it lists `cool`; without it the
+same rule proposes `saver`. Reinstall `power-mode` and restart `lhassa-observe` to
+pick the new mode up.
 
 Hysteresis: a proposal that differs from the current one is adopted only after it
 has held, unbroken, for ten minutes; the thermal and critical-battery cases are

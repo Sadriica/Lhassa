@@ -12,7 +12,8 @@ Two layers:
 * :class:`PowerAdvisor` is a pure, deterministic rule engine (no I/O, no clock of
   its own). Inputs: AC and battery percent, package temperature, CPU load
   smoothed over a short window, the category of the focused app and idle time.
-  Output: a profile (``saver``, ``balanced``, ``performance``), the reasons, and
+  Output: a profile (``saver``, ``balanced``, ``performance``, or ``cool`` in a thermal
+  emergency when ``power-mode`` supports it), the reasons, and
   the events to record.
 * :class:`PowerAdvisorObserver` feeds it from the samples the system and sway
   observers already take (or from a sampler of its own when those are off),
@@ -37,11 +38,14 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional
 
+from lhassa.observe.power_effects import Effects, NullEffects
 from lhassa.observe.system import SystemSampler
 from lhassa.observe.writer import ObserveWriter
 from lhassa.record import WITHHELD, withheld_rule_in_text
 
 PROFILES = ("saver", "balanced", "performance")
+COOL = "cool"                      # emergency cooling; proposed only on a thermal emergency
+MODES = PROFILES + (COOL,)         # everything power-mode can report in its ``# mode:`` line
 CATEGORIES = ("terminal", "ide", "browser", "video", "game", "other", "unknown")
 DEFAULT_TLP_CONF = "/etc/tlp.d/99-power-mode.conf"
 SUGGESTION_VERSION = 1
@@ -72,7 +76,7 @@ class AdvisorSettings:
     hysteresis_s: float = 600.0          # a new suggestion must hold this long
     battery_low_pct: float = 30.0        # no AC and below: saver (with hysteresis)
     battery_critical_pct: float = 15.0   # no AC and below: saver at once
-    thermal_c: float = 90.0              # sustained at or above: saver at once
+    thermal_c: float = 90.0              # sustained at or above: cool (saver without it) at once
     thermal_window_s: float = 60.0
     warm_c: float = 85.0                 # at or above: never suggest performance
     load_pct: float = 70.0               # smoothed CPU above this ...
@@ -145,7 +149,7 @@ def categorize(settings: AdvisorSettings, app_id: str = "", klass: str = "") -> 
 def _norm_mode(mode: Any) -> str:
     mode = str(mode or "").strip().lower()
     mode = {"ahorro": "saver", "equilibrado": "balanced", "rendimiento": "performance"}.get(mode, mode)
-    return mode if mode in PROFILES else ""
+    return mode if mode in MODES else ""
 
 
 def read_mode(conf: str | Path = DEFAULT_TLP_CONF) -> str:
@@ -205,6 +209,12 @@ class PowerAdvisor:
         self._cand_since: Optional[float] = None
         self.current: Optional[str] = None
         self._last_hb: Optional[float] = None
+        # Whether the installed ``power-mode`` knows ``cool``. The observer reads it once at
+        # start; until then (or when it does not) a thermal emergency falls back to ``saver``.
+        self.cool_supported = False
+
+    def set_cool_supported(self, supported: bool) -> None:
+        self.cool_supported = bool(supported)
 
     # ----- inputs -----------------------------------------------------------
 
@@ -268,10 +278,13 @@ class PowerAdvisor:
         s = self.s
         reasons: list[str] = []
         critical = False
+        relief = "saver"
         hot = self._temp_sustained(now)
         if hot is not None:
             reasons.append(f"thermal relief: package {hot:.0f}C for {s.thermal_window_s:.0f}s")
             critical = True
+            # Heat outranks everything below: the load, the app, AC and idle do not matter.
+            relief = COOL if self.cool_supported else "saver"
         on_battery = self._ac is False and self._bat is not None
         if on_battery and self._bat < s.battery_critical_pct:
             reasons.append(f"battery critical {self._bat:.0f}% off AC")
@@ -282,7 +295,7 @@ class PowerAdvisor:
         if idle >= s.idle_s:
             reasons.append(f"idle {idle / 60:.0f} min")
         if reasons:
-            return "saver", reasons, critical
+            return (relief if hot is not None else "saver"), reasons, critical
         w = self._window(self._cpu, now, s.load_window_s)
         cpu = self._smoothed_cpu(now)
         latest_t = self._temp[-1][1] if self._temp else None
@@ -447,8 +460,11 @@ class PowerAdvisorObserver:
         out_path: Optional[Path] = None,
         clock: Callable[[], float] = time.time,
         on_state: Callable[[str, str], None] = lambda state, note: None,
+        effects: Optional[Effects] = None,
     ) -> None:
         self.writer = writer
+        self.effects: Effects = effects if effects is not None else NullEffects()
+        self._support_checked = False
         self.settings = settings
         self.advisor = PowerAdvisor(settings)
         self.tlp_conf = Path(tlp_conf)
@@ -487,6 +503,11 @@ class PowerAdvisorObserver:
         return self._sampler.sample() if self._sampler.available() else None
 
     def tick(self, now: float) -> None:
+        if not self._support_checked:  # once: whether power-mode knows "cool"
+            self._support_checked = True
+            supported = self.effects.cool_supported()
+            with self._lock:
+                self.advisor.set_cool_supported(supported)
         sample = self._sample(now)
         with self._lock:
             events = self.advisor.step(now, sample, read_mode(self.tlp_conf))
