@@ -373,14 +373,14 @@ def _read(path: str) -> str:
 
 
 def power_mode(conf: str = "/etc/tlp.d/99-power-mode.conf") -> str:
-    """The profile written by ``power-mode``: ``saver``, ``balanced``, ``performance`` or ``""``."""
+    """The profile written by ``power-mode``: ``saver``, ``balanced``, ``performance``, ``cool`` or ``""``."""
     m = re.search(r'^#\s*mode:\s*"([a-z-]+)"', _read(conf), re.MULTILINE)
     mode = m.group(1) if m else ""
     return {"ahorro": "saver", "equilibrado": "balanced", "rendimiento": "performance"}.get(mode, mode)
 
 
 SUGGESTION_MAX_AGE_S = 300.0
-_PROFILES = ("saver", "balanced", "performance")
+_PROFILES = ("saver", "balanced", "performance", "cool")
 
 
 def suggestion_path(env: "dict | None" = None) -> "Path | None":

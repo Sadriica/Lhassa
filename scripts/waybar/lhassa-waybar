@@ -44,7 +44,7 @@ MODES = ("attention", "agents", "temp", "spend")
 SIG_ICON, SIG_ATTENTION, SIG_SYSTEM = 14, 15, 16
 
 OPEN_SECTIONS = ("approvals", "fleet", "integrity", "overview", "activity", "settings")
-POWER_MODES = ("saver", "balanced", "performance")
+POWER_MODES = ("saver", "balanced", "performance", "cool")
 _ID = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
 
 TEXTS = {
@@ -284,7 +284,7 @@ def host_lines(data):
 def suggestion_of(sysd):
     """``(profile, short reason)`` of the advisor's proposal, or ``(None, "")``."""
     sug = sysd.get("suggestion")
-    if not isinstance(sug, dict) or sug.get("suggested") not in ("saver", "balanced", "performance"):
+    if not isinstance(sug, dict) or sug.get("suggested") not in POWER_MODES:
         return None, ""
     reasons = sug.get("reasons")
     reason = str(reasons[0])[:60] if isinstance(reasons, list) and reasons else ""

@@ -77,7 +77,9 @@ keep working, and a state file with `suggestion: null` is valid.
 
 The System module shows the proposal only when it differs from the active profile
 (`balanced → saver`), and the tooltip carries one short line such as
-`suggest: saver (battery 24% off AC)`. Nothing here changes the profile: choosing
+`suggest: saver (battery 24% off AC)`; in a thermal emergency it reads
+`balanced → cool` and `suggest: cool (thermal relief: package 97C for 60s)`, and
+`cool` is in the right-click menu to apply it. Nothing here changes the profile: choosing
 one stays a manual act, and the advisor records that choice as feedback.
 
 ## What each part shows
@@ -141,7 +143,9 @@ The menu, all read-only unless it says otherwise:
   `activity` or `settings`.
 * **Pause the non-vital queue**: a visible placeholder, marked "not available yet".
   The queue and energy policy it needs does not exist; it only shows a notice.
-* **Power profile...**: `saver`, `balanced` or `performance`, with a confirmation,
+* **Power profile...**: `saver`, `balanced`, `performance` or `cool` (emergency cooling,
+  which the advisor proposes when the package is too hot; it needs a `power-mode` that
+  knows `cool`), with a confirmation,
   through `lhassa action run power_mode --param mode=<mode>`.
 
 ### `lhassa action run`

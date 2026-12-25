@@ -570,6 +570,22 @@ def test_menu_power_mode_goes_through_the_governed_action(tmp_path, monkeypatch)
     assert "pkill -RTMIN+16 waybar" in run.commands
 
 
+def test_menu_can_apply_cool_through_the_governed_action(tmp_path, monkeypatch):
+    with_tools(monkeypatch)
+    path, env = menu_env(tmp_path, live_payload())
+    run = Rec()
+    seen = []
+
+    def pick(options):
+        seen.append(list(options))
+        return "cool"
+
+    ask = Wofi(lambda o: next(x for x in o if x.startswith("Power")), pick, lambda o: o[0])
+    assert wb.menu(path, env, ask=ask, run=run) == "power:cool"
+    assert "cool" in seen[0]
+    assert ["/fake/lhassa", "action", "run", "power_mode", "--param", "mode=cool"] in run.calls
+
+
 def test_menu_power_mode_rejects_unknown_profiles(tmp_path, monkeypatch):
     with_tools(monkeypatch)
     path, env = menu_env(tmp_path, live_payload())
@@ -603,6 +619,15 @@ def test_system_module_shows_the_advisor_proposal(tmp_path):
     assert "suggest: saver (battery 24% off AC)" in out["tooltip"]
     es = mod(tmp_path, "system", p, env={"LHASSA_WAYBAR_LANG": "es"})
     assert "sugerido: saver (battery 24% off AC)" in es["tooltip"]
+
+
+def test_system_module_shows_a_cool_proposal(tmp_path):
+    p = state2()
+    p["system"]["suggestion"] = {"suggested": "cool", "current": "performance",
+                                 "reasons": ["thermal relief: package 97C for 60s"], "since": NOW - 60}
+    out = mod(tmp_path, "system", p)
+    assert out["text"].startswith("balanced → cool")
+    assert "suggest: cool (thermal relief: package 97C for 60s)" in out["tooltip"]
 
 
 def test_system_module_without_or_with_agreeing_proposal_is_unchanged(tmp_path):
