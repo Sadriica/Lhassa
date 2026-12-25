@@ -38,7 +38,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional
 
-from lhassa.observe.power_effects import Effects, NullEffects
+from lhassa.observe.power_effects import Effects, NullEffects, critical_message
 from lhassa.observe.system import SystemSampler
 from lhassa.observe.writer import ObserveWriter
 from lhassa.record import WITHHELD, withheld_rule_in_text
@@ -78,6 +78,9 @@ class AdvisorSettings:
     battery_critical_pct: float = 15.0   # no AC and below: saver at once
     thermal_c: float = 90.0              # sustained at or above: cool (saver without it) at once
     thermal_window_s: float = 60.0
+    thermal_critical_c: float = 98.0     # sustained at or above: warn the owner (and cool at once)
+    thermal_critical_window_s: float = 30.0
+    notify_every_s: float = 600.0        # at most one critical-heat notification per this
     warm_c: float = 85.0                 # at or above: never suggest performance
     load_pct: float = 70.0               # smoothed CPU above this ...
     load_window_s: float = 120.0         # ... over this window ...
@@ -120,6 +123,11 @@ def settings_from(raw: Any) -> AdvisorSettings:
         battery_low_pct=_num(raw.get("battery_low_pct"), base.battery_low_pct, 5.0, 80.0),
         battery_critical_pct=_num(raw.get("battery_critical_pct"), base.battery_critical_pct, 1.0, 50.0),
         thermal_c=_num(raw.get("thermal_c"), base.thermal_c, 60.0, 110.0),
+        thermal_critical_c=_num(raw.get("thermal_critical_c"), base.thermal_critical_c, 70.0, 110.0),
+        thermal_critical_window_s=_num(
+            raw.get("thermal_critical_window_s"), base.thermal_critical_window_s, 5.0, 300.0
+        ),
+        notify_every_s=_num(raw.get("notify_every_s"), base.notify_every_s, 60.0, 86400.0),
         warm_c=_num(raw.get("warm_c"), base.warm_c, 50.0, 110.0),
         load_pct=_num(raw.get("load_pct"), base.load_pct, 20.0, 100.0),
         load_window_s=_num(raw.get("load_window_s"), base.load_window_s, 30.0, 900.0),
@@ -209,6 +217,7 @@ class PowerAdvisor:
         self._cand_since: Optional[float] = None
         self.current: Optional[str] = None
         self._last_hb: Optional[float] = None
+        self._last_notify: Optional[float] = None
         # Whether the installed ``power-mode`` knows ``cool``. The observer reads it once at
         # start; until then (or when it does not) a thermal emergency falls back to ``saver``.
         self.cool_supported = False
@@ -226,7 +235,8 @@ class PowerAdvisor:
             self.category = categorize(self.s, app_id, klass)
 
     def _feed(self, now: float, sample: Mapping[str, Any]) -> None:
-        horizon = max(self.s.load_window_s, self.s.thermal_window_s) + 2 * self.s.tick_s + 60
+        horizon = max(self.s.load_window_s, self.s.thermal_window_s, self.s.thermal_critical_window_s) \
+            + 2 * self.s.tick_s + 60
         cpu = sample.get("cpu_pct")
         if isinstance(cpu, (int, float)):
             self._cpu.append((now, float(cpu)))
@@ -258,11 +268,18 @@ class PowerAdvisor:
         """The window holds data for most of its span (not a single fresh sample)."""
         return bool(w) and now - w[0][0] >= 0.75 * span
 
-    def _temp_sustained(self, now: float) -> Optional[float]:
-        w = self._window(self._temp, now, self.s.thermal_window_s)
-        if len(w) >= 2 and self._covered(w, now, self.s.thermal_window_s) and min(v for _, v in w) >= self.s.thermal_c:
+    def _sustained_at(self, now: float, threshold: float, span: float) -> Optional[float]:
+        """The lowest package temperature over ``span`` when it never dipped under ``threshold``."""
+        w = self._window(self._temp, now, span)
+        if len(w) >= 2 and self._covered(w, now, span) and min(v for _, v in w) >= threshold:
             return min(v for _, v in w)
         return None
+
+    def _temp_sustained(self, now: float) -> Optional[float]:
+        return self._sustained_at(now, self.s.thermal_c, self.s.thermal_window_s)
+
+    def _critical_sustained(self, now: float) -> Optional[float]:
+        return self._sustained_at(now, self.s.thermal_critical_c, self.s.thermal_critical_window_s)
 
     def _idle_for(self, now: float) -> float:
         if self._quiet_since is None:
@@ -284,6 +301,12 @@ class PowerAdvisor:
             reasons.append(f"thermal relief: package {hot:.0f}C for {s.thermal_window_s:.0f}s")
             critical = True
             # Heat outranks everything below: the load, the app, AC and idle do not matter.
+            relief = COOL if self.cool_supported else "saver"
+        crit = self._critical_sustained(now)
+        if crit is not None and hot is None:  # the critical level has not yet held for the full 60 s
+            reasons.append(f"thermal critical: package {crit:.0f}C for {s.thermal_critical_window_s:.0f}s")
+            critical = True
+            hot = crit
             relief = COOL if self.cool_supported else "saver"
         on_battery = self._ac is False and self._bat is not None
         if on_battery and self._bat < s.battery_critical_pct:
@@ -350,11 +373,34 @@ class PowerAdvisor:
                 self._cand, self._cand_since = cand, now
             if now - (self._cand_since or now) >= self.s.hysteresis_s:
                 self._adopt(now, cand, reasons, events, force=True)
+        events.extend(self._thermal_alarm(now))
         if self._last_hb is None or now - self._last_hb >= HEARTBEAT_S:
             self._last_hb = now
             if not any(k == "policy_decision" for k, _ in events):
                 events.append(("power_heartbeat", {"suggested": self.suggested, "current": self.current or ""}))
         return events
+
+    def _thermal_alarm(self, now: float) -> list[Event]:
+        """One ``thermal_critical`` request while the package holds the critical level.
+
+        Rate limited: at most one per ``notify_every_s``. It is a request for the observer to
+        warn the owner, not a record; the observer writes the record after it has acted.
+        """
+        crit = self._critical_sustained(now)
+        if crit is None:
+            return []
+        if self._last_notify is not None and now - self._last_notify < self.s.notify_every_s:
+            return []
+        self._last_notify = now
+        return [(
+            "thermal_critical",
+            {
+                "temp_c": round(self._temp[-1][1], 1) if self._temp else round(crit, 1),
+                "sustained_c": round(crit, 1),
+                "window_s": self.s.thermal_critical_window_s,
+                "current": self.current or "",
+            },
+        )]
 
     def _adopt(self, now: float, cand: str, reasons: list[str], events: list[Event], *, force: bool) -> None:
         previous = self.suggested
@@ -513,12 +559,39 @@ class PowerAdvisorObserver:
             events = self.advisor.step(now, sample, read_mode(self.tlp_conf))
             payload = self.advisor.payload(now)
         for kind, fields in events:
-            self._emit(kind, fields)
+            if kind == "thermal_critical":
+                self._warn(fields)
+            else:
+                self._emit(kind, fields)
         if payload is not None and self.out_path is not None:
             try:
                 write_json_atomic(self.out_path, _clean(payload))
             except OSError:
                 pass
+
+    def _warn(self, fields: dict[str, Any]) -> None:
+        """The package holds the critical level: tell the owner what is eating the CPU.
+
+        The toast names the top consumers (names and percentages only). Nothing is stopped.
+        The history keeps the numbers and whether the toast was delivered, never the names.
+        """
+        try:
+            consumers = self.effects.top_consumers(3)
+            text = critical_message(
+                self.effects.language(),
+                temp_c=float(fields.get("temp_c") or 0.0),
+                window_s=float(fields.get("window_s") or 0.0),
+                consumers=consumers,
+                current=str(fields.get("current") or ""),
+                cool_supported=self.advisor.cool_supported,
+            )
+            delivered = self.effects.notify(text)
+        except Exception:  # a failed toast must never stop the advisor
+            consumers, delivered = [], False
+        self._emit("thermal_critical", {
+            "temp_c": fields.get("temp_c"), "sustained_c": fields.get("sustained_c"),
+            "current": fields.get("current"), "consumers": len(consumers), "notified": bool(delivered),
+        })
 
     def run(self, stop: threading.Event) -> None:
         self._on_state("active", f"every {self.settings.tick_s:g}s, proposes only")

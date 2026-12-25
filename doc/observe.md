@@ -190,6 +190,18 @@ nothing else, and never as root) and caches whether it lists `cool`; without it 
 same rule proposes `saver`. Reinstall `power-mode` and restart `lhassa-observe` to
 pick the new mode up.
 
+**Critical heat.** At `thermal_critical_c` (default 98 C) sustained for 30 s
+(`thermal_critical_window_s`) the advisor proposes `cool` at once (without waiting for
+the 60 s window) and sends one desktop notification through Lhassa's notify channel
+(`notify-send`), in the first person and in Spanish when `LHASSA_NOTIFY_LANGUAGE` (or the
+digest language) is `es`. The toast names the three busiest programs right now with
+their CPU share (percent of one core), read from `/proc` over one second and added
+up by process name; it reads names only, kills nothing and says so. It is rate
+limited to one per 10 minutes (`notify_every_s`). The history gets a
+`thermal_critical` record with the numbers, how many consumers were found and whether
+the toast was delivered, never the program names. No toast is possible without a
+notification daemon; the proposal still stands.
+
 Hysteresis: a proposal that differs from the current one is adopted only after it
 has held, unbroken, for ten minutes; the thermal and critical-battery cases are
 adopted at once. The first proposal after start is adopted at once. The reasons are
@@ -204,6 +216,7 @@ every string through never-keep):
 | `policy_decision` | `type: "power_suggestion"`, `suggested`, `previous`, `current`, `reasons[]`, `inputs` (`cpu_pct`, `temp_c`, `bat_pct`, `ac`, `app_category`, `idle_s`) |
 | `owner_power_change` | `previous`, `new`, `suggestion_at_that_time`, `agreed`, `seconds_since_suggestion`, `reasons[]` |
 | `power_heartbeat` | `suggested`, `current`, every 10 min (bounds the time accounting) |
+| `thermal_critical` | `temp_c`, `sustained_c`, `current`, `consumers` (a count), `notified` |
 | `power_advisor` | `state: "start"` or `"stop"` |
 
 Your profile is read every tick from the `# mode:` line of

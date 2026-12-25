@@ -75,7 +75,9 @@ def run(
 ) -> None:
     """Run the enabled observers until interrupted."""
     from lhassa.observe.coordinator import Coordinator
+    from lhassa.observe.power_effects import SystemEffects
     from lhassa.observe.shell import runtime_dir
+    from lhassa.observe.surfaces.toast import send_desktop
 
     config = _config()
     enable = frozenset(n for n, on in (("system", system), ("sway", sway), ("shell", shell), ("files", files), ("power", power_advisor)) if on)
@@ -89,6 +91,7 @@ def run(
     coord = Coordinator(
         cfg, records_dir=config.records_dir, instance_id=config.instance_id,
         shell_dir=runtime_dir(config.observe_runtime_dir),
+        effects=SystemEffects(send=send_desktop),
     )
     stop = threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):

@@ -112,9 +112,10 @@ def test_thermal_relief_fires_when_ticks_drift_past_thirty_seconds():
     # covered 60 s window; before the fix it never fired at this cadence.
     adv = PowerAdvisor(B)
     ev, _ = run(adv, 150, step=30.02, temp=101.0, cpu=60)
-    thermal = [d for d in decisions(ev) if d["reasons"] and d["reasons"][0].startswith("thermal relief: package 101C")]
-    assert thermal and thermal[-1]["suggested"] == "saver"
-    assert adv.suggested == "saver"
+    # At 101 C the critical level (30 s) is confirmed one tick before the 60 s relief window,
+    # so the decision is made earlier, under the critical reason; the relief reason then takes over.
+    assert decisions(ev) and decisions(ev)[-1]["suggested"] == "saver"
+    assert adv.suggested == "saver" and adv.reasons[0].startswith("thermal relief: package 101C")
 
 
 def test_sustained_load_still_confirms_with_drifting_ticks():
