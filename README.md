@@ -86,14 +86,14 @@ about the governance side that sits on top of them.
 | Exists today | Planned |
 |---|---|
 | The do-and-sleep loop and the deterministic $0 plane (heartbeat, watchlist, reflexes, monitor, digest) | An offline pipeline that summarises the history and keeps what matters |
-| Layered memory: typed facts, working cache, semantic retrieval, FTS5 recall over past episodes | Power policy by context that acts (today a read-only advisor only suggests a profile; nothing changes the machine's power profile) |
+| Layered memory: typed facts, working cache, semantic retrieval, FTS5 recall over past episodes | Power policy by context that acts (today a read-only advisor only suggests a profile; only the opt-in `auto_cool` switches the machine to its emergency cooling mode) |
 | Security: deny-by-default allowlist, quarantine for self-written code, Ed25519-signed tasks, approvals, append-only log | A queue for non-vital work, so the machine is not burned on it |
 | Swappable model providers (several hosted, one local) and harness adapters (`opencode`, `claude`, `codex`) | Access challenges: an external agent asking for a restricted folder is questioned, not silently allowed or denied |
 | Capability packs: `api`, `bench`, `calendar`, `cv`, `research`, `telegram`, `tui`, `voice`, `observe`, `ledger`, `council` | Training and distillation of Lhassa's own models |
 | History: an append-only run recorder (`lhassa/record`, `lhassa/harness/recorder.py`) and the agent audit ledger (`lhassa-ledger`) | Several machines reporting to one central server |
 | Deterministic pre-flight review: `lhassa review`, git hooks and a Claude Code hook | Organisations as first-class entities: several of them, with roles inside each and members that can be tasks, agents or applications, beyond today's single tree of brains |
 | Read-only observers (`lhassa-observe`: system, Sway, shell, files), off until you configure them | |
-| A read-only power advisor: it suggests a profile from context (load, active app class, battery, temperature) and reports how often you agree; it never changes the profile (off until configured) | |
+| A read-only power advisor: it suggests a profile from context (load, active app class, battery, temperature) and reports how often you agree; it never changes the profile unless you opt in to `auto_cool`, which only applies the emergency `cool` mode when the CPU is critically hot (off until configured) | |
 | A status-bar widget for Waybar | |
 | Approval queue maintenance: unanswered self-proposals expire by age or by cap, without counting as a decision | |
 | A measured benchmark of small local models on the task suite ([doc/small-models.md](doc/small-models.md)) | |

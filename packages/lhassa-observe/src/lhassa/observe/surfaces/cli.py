@@ -67,7 +67,7 @@ def run(
     sway: bool = typer.Option(False, "--sway", help="Record window and workspace focus (sway IPC)."),
     shell: bool = typer.Option(False, "--shell", help="Receive command metadata from the shell hook."),
     files: bool = typer.Option(False, "--files", help="Watch the folders declared in the config file."),
-    power_advisor: bool = typer.Option(False, "--power-advisor", help="Propose a power profile (never changes it)."),
+    power_advisor: bool = typer.Option(False, "--power-advisor", help="Propose a power profile (changes it only with auto_cool in observe.json)."),
     interval: Optional[float] = typer.Option(None, "--interval", help="System sample period in seconds (5 to 3600)."),
     sway_titles: bool = typer.Option(False, "--sway-titles", help="Also keep window titles (scrubbed, never-keep gated)."),
     shell_full: bool = typer.Option(False, "--shell-full", help="Also keep the full command line (scrubbed, never-keep gated)."),

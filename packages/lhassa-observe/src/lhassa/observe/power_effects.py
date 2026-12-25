@@ -13,6 +13,9 @@ audit:
 * :meth:`Effects.notify`: one desktop toast through Lhassa's notify channel
   (``notify-send``), in the owner's configured language. The sender is injected by
   ``surfaces/cli.py`` (``surfaces/toast.py``), because only ``surfaces/`` may import a shell.
+* :meth:`Effects.apply_cool`: only when the owner opted in (``auto_cool``): switch to
+  ``cool`` through ``lhassa action run power_mode``, the same governed path the
+  status-bar menu uses (allowlist, review log). It never runs ``sudo`` itself.
 
 Nothing here kills a process or edits a file.
 """
@@ -23,6 +26,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Any, Callable, Optional, Protocol
@@ -44,6 +48,8 @@ class Effects(Protocol):
 
     def language(self) -> str: ...
 
+    def apply_cool(self) -> tuple[bool, str]: ...
+
 
 class NullEffects:
     """No outside world: ``cool`` is unsupported, so a thermal emergency proposes ``saver``."""
@@ -59,6 +65,9 @@ class NullEffects:
 
     def language(self) -> str:
         return "en"
+
+    def apply_cool(self) -> tuple[bool, str]:
+        return False, "no effects available"
 
 
 def detect_cool_support(
@@ -144,6 +153,52 @@ def owner_language() -> str:
     return lang.strip().lower()[:2] or "en"
 
 
+APPLY_TIMEOUT_S = 30.0
+
+
+def lhassa_command(which: Callable[[str], Optional[str]] = shutil.which) -> Optional[str]:
+    """The ``lhassa`` executable next to this interpreter (the venv), else the one on ``PATH``."""
+    sibling = Path(sys.executable).parent / "lhassa"
+    if sibling.is_file() and os.access(sibling, os.X_OK):
+        return str(sibling)
+    return which("lhassa")
+
+
+def apply_cool_via_action(
+    run: Callable[..., Any] = subprocess.run,
+    which: Callable[[str], Optional[str]] = shutil.which,
+    environ: Optional[dict] = None,
+    cwd: Optional[str] = None,
+) -> tuple[bool, str]:
+    """Switch to ``cool`` with ``lhassa action run power_mode --param mode=cool``.
+
+    That is the command the status-bar menu runs, so it goes through the allowlist and lands in
+    the review log. The observer's own unit is sandboxed (no new privileges, read-only ``/etc``),
+    and the ``power-mode`` script needs ``sudo`` and writes under ``/etc``, so the command is
+    started as a transient user unit with ``systemd-run`` and does not inherit that sandbox.
+    Without ``systemd-run`` it is run directly. Never raises.
+    """
+    lhassa = lhassa_command(which)
+    if not lhassa:
+        return False, "lhassa executable not found"
+    env = os.environ if environ is None else environ
+    cmd = [lhassa, "action", "run", "power_mode", "--param", "mode=cool"]
+    sysrun = which("systemd-run")
+    if sysrun:
+        setenv = [f"--setenv={k}" for k in sorted(env) if k.startswith("LHASSA_")]
+        cmd = [sysrun, "--user", "--quiet", "--collect", "--wait", "--pipe",
+               f"--working-directory={cwd or os.getcwd()}", *setenv, "--", *cmd]
+    try:
+        proc = run(cmd, capture_output=True, text=True, timeout=APPLY_TIMEOUT_S, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        return False, "timed out"
+    except (OSError, subprocess.SubprocessError) as exc:
+        return False, f"{type(exc).__name__}"
+    lines = [ln.strip() for ln in f"{proc.stdout or ''}\n{proc.stderr or ''}".splitlines() if ln.strip()]
+    code = getattr(proc, "returncode", 1)
+    return code == 0, (" ".join(lines[:2])[:160] if lines else f"exit {code}")  # the action's own verdict
+
+
 class SystemEffects:
     """The real thing."""
 
@@ -173,6 +228,9 @@ class SystemEffects:
     def language(self) -> str:
         return self._language()
 
+    def apply_cool(self) -> tuple[bool, str]:
+        return apply_cool_via_action(self._run, self._which)
+
     def cool_supported(self) -> bool:
         if self._cool is None:  # asked once; a reinstalled power-mode is picked up on restart
             self._cool = detect_cool_support(self._run, self._which)
@@ -193,6 +251,11 @@ def critical_message(
     consumers: list[Consumer],
     current: str,
     cool_supported: bool,
+    auto: str = "off",
+    previous: str = "",
+    detail: str = "",
+    cool_below_c: float = 80.0,
+    cool_below_s: float = 300.0,
 ) -> str:
     """What Lhassa says when the package holds the critical level (first person, no dashes).
 
@@ -200,12 +263,22 @@ def critical_message(
     """
     es = lang == "es"
     t, w = f"{temp_c:.0f}", f"{window_s:.0f}"
+    mins = f"{cool_below_s / 60:.0f}"
     if es:
         parts = [f"El procesador está a {t} C: lleva {w} s así de caliente y me preocupa."]
         if consumers:
             parts.append(f"Lo que más consume ahora: {_names(consumers)} (porcentaje de un núcleo).")
         parts.append("No he detenido nada.")
-        if current == "cool":
+        if auto == "applied":
+            parts.append(
+                f"Cambié el modo de energía a cool (estabas en {previous or 'otro modo'}) para enfriarlo. "
+                f"Te sugeriré volver cuando baje de {cool_below_c:.0f} C durante {mins} min."
+            )
+        elif auto == "failed":
+            parts.append(f"Intenté pasar a modo cool y no pude ({detail[:60] or 'sin detalle'}). Puedes elegirlo en el menú de Lhassa.")
+        elif auto == "paused":
+            parts.append("El enfriado automático está en pausa porque cambiaste el modo a mano; no voy a pelear contigo.")
+        elif current == "cool":
             parts.append("Ya estás en modo cool.")
         elif cool_supported:
             parts.append("Te sugiero el modo cool: está en el menú de Lhassa.")
@@ -216,7 +289,16 @@ def critical_message(
         if consumers:
             parts.append(f"The busiest right now: {_names(consumers)} (percent of one core).")
         parts.append("I have not stopped anything.")
-        if current == "cool":
+        if auto == "applied":
+            parts.append(
+                f"I switched the power mode to cool (it was {previous or 'another mode'}) to bring it down. "
+                f"I will suggest going back once it stays under {cool_below_c:.0f} C for {mins} min."
+            )
+        elif auto == "failed":
+            parts.append(f"I tried to switch to cool and could not ({detail[:60] or 'no detail'}). You can pick it from the Lhassa menu.")
+        elif auto == "paused":
+            parts.append("Automatic cooling is paused because you changed the mode by hand; I will not fight you.")
+        elif current == "cool":
             parts.append("You are already in cool mode.")
         elif cool_supported:
             parts.append("I suggest cool mode: it is in the Lhassa menu.")

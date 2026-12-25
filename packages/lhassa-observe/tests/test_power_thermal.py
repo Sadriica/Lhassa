@@ -283,7 +283,7 @@ def test_critical_sends_one_toast_naming_the_top_three(tmp_path):
     text = fx.toasts[0]
     assert "firefox 182%" in text and "cc1plus 95%" in text and "node 60%" in text
     assert text.startswith("The CPU is at 100 C:") and "I have not stopped anything" in text
-    assert "cool mode" in text and "—" not in text
+    assert "cool mode" in text and "\u2014" not in text
     obs.writer.close()
     rec = records(tmp_path, "thermal_critical")
     assert len(rec) == 1 and rec[0]["notified"] is True and rec[0]["consumers"] == 3
@@ -296,7 +296,7 @@ def test_toast_is_in_spanish_when_the_language_is_spanish(tmp_path):
     drive(obs, clock, 100, temp=99.0)
     assert len(fx.toasts) == 1
     assert fx.toasts[0].startswith("El procesador está a 99 C:") and "No he detenido nada" in fx.toasts[0]
-    assert "modo cool" in fx.toasts[0] and "—" not in fx.toasts[0]
+    assert "modo cool" in fx.toasts[0] and "\u2014" not in fx.toasts[0]
 
 
 def test_toast_says_saver_when_cool_is_not_installed(tmp_path):
@@ -369,6 +369,355 @@ def test_top_cpu_consumers_survives_a_missing_proc(tmp_path):
     from lhassa.observe.power_effects import top_cpu_consumers
 
     assert top_cpu_consumers(3, proc_root=tmp_path / "nope", sleep=lambda s: None, clk_tck=100) == []
+
+
+# ---- opt-in auto-cool -------------------------------------------------------------------
+
+AUTO = AdvisorSettings(auto_cool=True)
+
+
+def autos(events):
+    return [f for k, f in events if k == "auto_cool"]
+
+
+class Rig:
+    """Drives a bare advisor like the observer does: it applies auto-cool requests itself."""
+
+    def __init__(self, settings=AUTO, mode="performance"):
+        self.adv = cool_advisor(settings)
+        self.mode, self.t = mode, 0.0
+        self.applied = []     # (time, previous mode)
+        self.alarms = []      # (time, auto state)
+
+    def tick(self, temp, seconds=30.02, mode=None):
+        """One tick of ``temp`` after ``seconds``; ``mode`` is what the owner's mode file reads now."""
+        self.t += seconds
+        if mode is not None:
+            self.mode = mode
+        ev = self.adv.step(T0 + self.t, sample(temp=temp), self.mode)
+        for f in autos(ev):
+            self.applied.append((self.t, f["previous"]))
+            self.adv.note_auto_cool(T0 + self.t, f["previous"])
+            self.mode = "cool"  # power-mode wrote the drop-in
+        for f in alarms(ev):
+            self.alarms.append((self.t, f["auto"]))
+        return ev
+
+    def hold(self, temp, seconds, step=30.02):
+        n = int(seconds // step)
+        for _ in range(n):
+            self.tick(temp, step)
+
+
+def test_auto_cool_is_off_by_default():
+    assert S.auto_cool is False
+    assert settings_from({"auto_cool": "yes"}).auto_cool is False  # only a real true turns it on
+    assert settings_from({"auto_cool": True}).auto_cool is True
+    r = Rig(AdvisorSettings())
+    r.hold(101.0, 120)
+    assert not r.applied and r.alarms  # warns, never acts
+
+
+def test_auto_cool_applies_when_the_critical_level_holds():
+    r = Rig()
+    r.tick(99.0)
+    assert not r.applied  # one sample is not sustained
+    r.tick(99.0)
+    assert r.applied == [(pytest.approx(60.04), "performance")]
+    assert r.alarms == [(pytest.approx(60.04), "applying")]
+    r.hold(99.0, 300)
+    assert len(r.applied) == 1 and r.mode == "cool"  # already cool: nothing more to apply
+
+
+def test_auto_cool_needs_cool_support_and_a_sustained_level():
+    r = Rig()
+    r.adv.set_cool_supported(False)
+    r.hold(101.0, 120)
+    assert not r.applied and r.alarms[0][1] == "unavailable"
+    r = Rig()
+    r.hold(94.0, 300)  # hot, but under the critical level: proposal only
+    assert not r.applied
+
+
+def test_a_failed_auto_cool_is_retried_after_the_retry_gap_only():
+    r = Rig()
+    calls = []
+    r.adv.note_auto_cool = lambda now, prev: None  # the switch did not take: nothing is expected
+    for _ in range(3):
+        ev = r.tick(100.0)
+        calls += autos(ev)
+        r.mode = "performance"  # the drop-in never changed
+    assert len(calls) == 1
+    for _ in range(4):
+        calls += autos(r.tick(100.0))
+        r.mode = "performance"
+    assert len(calls) == 2  # a second try only after 120 s
+
+
+def test_owner_override_blocks_auto_cool_for_thirty_minutes():
+    r = Rig()
+    r.hold(100.0, 90)
+    assert len(r.applied) == 1
+    r.tick(97.0)  # the drop-in reads cool
+    # The owner undoes it by hand while it is still hot.
+    r.tick(97.0, mode="performance")
+    assert r.adv.current == "performance"
+    r.hold(100.0, 600)
+    assert len(r.applied) == 1  # paused
+    assert r.alarms[-1][1] in {"paused", "off"} and any(a == "paused" for _, a in r.alarms)
+    r.hold(100.0, 1100)
+    assert len(r.applied) == 1  # still inside the 30 minutes
+    r.hold(100.0, 300)
+    assert len(r.applied) == 2  # the veto has expired
+
+
+def test_owner_override_is_lifted_by_extreme_heat():
+    r = Rig()
+    r.hold(100.0, 90)
+    r.tick(97.0)
+    r.tick(97.0, mode="performance")
+    r.hold(100.0, 300)
+    assert len(r.applied) == 1
+    r.hold(106.0, 90)  # passes 105 C
+    assert len(r.applied) == 2
+
+
+def test_the_owner_choosing_cool_by_hand_is_not_an_auto_cool():
+    r = Rig()
+    r.tick(60.0, mode="performance")
+    r.tick(60.0, mode="cool")
+    assert not r.applied and r.adv._auto_cooled is False and r.adv._pre_cool == "performance"
+
+
+def test_advisors_own_cool_is_not_reported_as_an_owner_change():
+    r = Rig()
+    ev = []
+    for _ in range(6):
+        ev += r.tick(100.0)
+    assert r.applied and not [e for e in ev if e[0] == "owner_power_change"]
+
+
+def test_after_cooling_it_suggests_the_previous_mode_but_never_switches():
+    r = Rig()
+    r.hold(100.0, 90)
+    assert r.applied and r.mode == "cool" and r.adv.suggested == "cool"
+    r.hold(70.0, 200)
+    assert r.adv.suggested == "cool"  # not yet 5 minutes under 80 C
+    r.hold(70.0, 200)
+    assert r.adv.suggested == "performance"
+    assert "cooled down" in r.adv.reasons[0] and "performance" in r.adv.reasons[0]
+    assert r.mode == "cool" and len(r.applied) == 1  # suggest only: the mode stays cool
+
+
+def test_a_warm_package_keeps_the_cool_proposal():
+    r = Rig()
+    r.hold(100.0, 90)
+    r.hold(85.0, 900)  # cooler, but not under 80
+    assert r.adv.suggested == "cool"
+
+
+def test_a_hot_spike_while_cooling_resets_the_cooled_clock():
+    r = Rig()
+    r.hold(100.0, 90)
+    r.hold(70.0, 250)
+    r.tick(82.0)
+    r.hold(70.0, 100)
+    assert r.adv.suggested == "cool"
+
+
+def test_following_the_return_suggestion_does_not_arm_the_veto():
+    r = Rig()
+    r.hold(100.0, 90)
+    r.hold(70.0, 400)
+    assert r.adv.suggested == "performance"
+    r.tick(70.0, mode="performance")  # the owner agrees and goes back
+    assert r.adv._override_until == 0.0
+    r.hold(100.0, 90)
+    assert len(r.applied) == 2  # heat again: cooled again at once
+
+
+def test_a_manual_cool_also_gets_a_return_suggestion():
+    r = Rig(AdvisorSettings(), mode="balanced")
+    r.hold(60.0, 60)
+    r.tick(60.0, mode="cool")
+    r.hold(60.0, 400)
+    assert r.adv.suggested == "balanced"
+
+
+def test_cool_with_unknown_previous_returns_to_the_default_profile():
+    r = Rig(AdvisorSettings(), mode="cool")
+    r.hold(60.0, 400)
+    assert r.adv.suggested == r.adv.s.default_profile
+
+
+# ---- auto-cool through the observer: fake runner, history, toast -----------------------
+
+class ActingEffects(RecordingEffects):
+    def __init__(self, conf, ok=True, **kw):
+        super().__init__(**kw)
+        self.conf, self.ok, self.applied = conf, ok, 0
+
+    def apply_cool(self):
+        self.applied += 1
+        if self.ok:
+            self.conf.write_text('# mode: "cool"\n')
+            return True, "power_mode cool: Mode applied: cool"
+        return False, "power_mode cool: failed; sudo: a password is required"
+
+
+def acting_obs(tmp_path, clock, mode="performance", ok=True, auto=True, lang="en"):
+    conf = tmp_path / "99-power-mode.conf"
+    fx = ActingEffects(conf, ok=ok, lang=lang)
+    obs, conf2, out = make_obs(tmp_path, clock, fx, settings=AdvisorSettings(auto_cool=auto), mode=mode)
+    assert conf2 == conf
+    return obs, fx, conf
+
+
+def test_observer_applies_cool_records_it_and_says_so(tmp_path):
+    clock = Clock()
+    obs, fx, conf = acting_obs(tmp_path, clock)
+    drive(obs, clock, 100, temp=100.0, cpu=90)
+    assert fx.applied == 1
+    assert len(fx.toasts) == 1  # one toast, not one for the alarm and one for the action
+    assert "I switched the power mode to cool (it was performance)" in fx.toasts[0]
+    assert "I have not stopped anything" in fx.toasts[0] and "firefox 182%" in fx.toasts[0]
+    drive(obs, clock, 200, temp=100.0, cpu=90)
+    assert fx.applied == 1 and conf.read_text() == '# mode: "cool"\n'
+    obs.writer.close()
+    auto = records(tmp_path, "auto_cool")
+    assert len(auto) == 1 and auto[0]["ok"] is True and auto[0]["previous"] == "performance" and auto[0]["new"] == "cool"
+    assert not records(tmp_path, "owner_power_change")
+    assert records(tmp_path, "thermal_critical")[0]["auto"] == "applied"
+
+
+def test_observer_toast_in_spanish_when_it_cools(tmp_path):
+    clock = Clock()
+    obs, fx, conf = acting_obs(tmp_path, clock, lang="es")
+    drive(obs, clock, 100, temp=100.0)
+    assert "Cambié el modo de energía a cool (estabas en performance)" in fx.toasts[0]
+    assert "\u2014" not in fx.toasts[0]
+
+
+def test_observer_reports_a_failed_switch_and_keeps_the_proposal(tmp_path):
+    clock = Clock()
+    obs, fx, conf = acting_obs(tmp_path, clock, ok=False)
+    drive(obs, clock, 100, temp=100.0)
+    assert fx.applied == 1 and "could not" in fx.toasts[0]
+    assert obs.advisor.suggested == "cool" and conf.read_text() == '# mode: "performance"\n'
+    obs.writer.close()
+    assert records(tmp_path, "auto_cool")[0]["ok"] is False
+
+
+def test_observer_without_the_opt_in_never_applies(tmp_path):
+    clock = Clock()
+    obs, fx, conf = acting_obs(tmp_path, clock, auto=False)
+    drive(obs, clock, 700, temp=101.0)
+    assert fx.applied == 0 and fx.toasts and "I suggest cool mode" in fx.toasts[0]
+
+
+def test_observer_does_not_fight_an_owner_who_undoes_the_cool(tmp_path):
+    clock = Clock()
+    obs, fx, conf = acting_obs(tmp_path, clock)
+    drive(obs, clock, 100, temp=100.0)
+    assert fx.applied == 1
+    conf.write_text('# mode: "performance"\n')  # the owner switches back by hand
+    drive(obs, clock, 900, temp=100.0)
+    assert fx.applied == 1  # inside the 30 minutes
+    assert any("paused" in t for t in fx.toasts)
+    drive(obs, clock, 1200, temp=100.0)
+    assert fx.applied == 2
+    obs.writer.close()
+    changes = records(tmp_path, "owner_power_change")
+    assert changes and changes[0]["new"] == "performance" and changes[0]["agreed"] is False
+
+
+def test_the_status_note_says_when_auto_cool_is_on(tmp_path):
+    import threading
+
+    notes = []
+    clock = Clock()
+    conf = tmp_path / "c.conf"
+    conf.write_text('# mode: "saver"\n')
+    w = ObserveWriter("power", tmp_path / "rec", "i1", clock=clock)
+    stop = threading.Event()
+    stop.set()
+    for auto in (False, True):
+        obs = PowerAdvisorObserver(w, AdvisorSettings(auto_cool=auto), tlp_conf=conf, clock=clock,
+                                   on_state=lambda st, note: notes.append(note))
+        obs.run(stop)
+    assert notes[0].endswith("proposes only") and "cools by itself" in notes[1]
+
+
+# ---- the apply path: lhassa action run, never sudo --------------------------------------
+
+def test_apply_cool_goes_through_the_governed_action_in_a_transient_unit(tmp_path, monkeypatch):
+    from lhassa.observe import power_effects as pe
+
+    exe = tmp_path / "lhassa"
+    exe.write_text("#!/bin/sh\n")
+    exe.chmod(0o755)
+    monkeypatch.setattr(pe, "lhassa_command", lambda which=None: str(exe))
+    seen = {}
+
+    def _run(argv, **kw):
+        seen["argv"], seen["kw"] = argv, kw
+        return SimpleNamespace(stdout="power_mode cool: Mode applied: cool\n", stderr="", returncode=0)
+
+    ok, text = pe.apply_cool_via_action(
+        _run, lambda n: "/usr/bin/systemd-run" if n == "systemd-run" else None,
+        environ={"LHASSA_INSTANCE_ID": "i", "PATH": "/x", "HOME": "/h"}, cwd="/work",
+    )
+    argv = seen["argv"]
+    assert ok and "Mode applied: cool" in text
+    assert argv[:2] == ["/usr/bin/systemd-run", "--user"] and "--wait" in argv and "--pipe" in argv
+    assert "--working-directory=/work" in argv and "--setenv=LHASSA_INSTANCE_ID" in argv
+    assert "--setenv=PATH" not in argv and "--setenv=HOME" not in argv
+    assert argv[argv.index("--") + 1:] == [str(exe), "action", "run", "power_mode", "--param", "mode=cool"]
+    assert not any("sudo" in a for a in argv) and seen["kw"]["timeout"] > 0
+
+
+def test_apply_cool_without_systemd_run_calls_the_action_directly(monkeypatch):
+    from lhassa.observe import power_effects as pe
+
+    monkeypatch.setattr(pe, "lhassa_command", lambda which=None: "/v/bin/lhassa")
+    seen = {}
+
+    def _run(argv, **kw):
+        seen["argv"] = argv
+        return SimpleNamespace(stdout="", stderr="power_mode cool: failed; nope\nUsage:\n  power-mode [x]\n", returncode=1)
+
+    ok, text = pe.apply_cool_via_action(_run, lambda n: None, environ={})
+    assert seen["argv"] == ["/v/bin/lhassa", "action", "run", "power_mode", "--param", "mode=cool"]
+    assert ok is False and text == "power_mode cool: failed; nope Usage:"  # the first lines, not the usage dump
+
+
+def test_apply_cool_degrades_on_timeout_and_missing_binary(monkeypatch):
+    from lhassa.observe import power_effects as pe
+
+    monkeypatch.setattr(pe, "lhassa_command", lambda which=None: "/v/bin/lhassa")
+    ok, text = pe.apply_cool_via_action(fake_run(raises=subprocess.TimeoutExpired("x", 30)), lambda n: None, environ={})
+    assert (ok, text) == (False, "timed out")
+    monkeypatch.setattr(pe, "lhassa_command", lambda which=None: None)
+    assert pe.apply_cool_via_action(fake_run(""), lambda n: None, environ={})[0] is False
+
+
+def test_the_toast_texts_never_use_em_dashes():
+    from lhassa.observe.power_effects import critical_message
+
+    for lang in ("en", "es"):
+        for auto in ("off", "applied", "failed", "paused", "unavailable"):
+            for current in ("saver", "cool"):
+                for cs in (True, False):
+                    text = critical_message(lang, temp_c=99, window_s=30, consumers=[("a", 1.0)], current=current,
+                                            cool_supported=cs, auto=auto, previous="saver", detail="x")
+                    assert "\u2014" not in text and "\u2013" not in text
+
+
+def test_config_reads_auto_cool_from_the_power_advisor_section():
+    from lhassa.observe.config import parse_config
+
+    assert parse_config({"power_advisor": {"enabled": True}}).power.auto_cool is False
+    assert parse_config({"power_advisor": {"enabled": True, "auto_cool": True}}).power.auto_cool is True
 
 
 def test_system_effects_hands_the_toast_to_the_injected_sender():

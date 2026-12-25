@@ -2,7 +2,9 @@
 """Power advisor: observes what the owner is doing and *proposes* a power profile.
 
 This module only ever proposes. No code path here changes the profile: it runs no
-process, imports no action and writes nothing to ``/etc``. The owner's own
+process, imports no action and writes nothing to ``/etc``. What the thermal protection
+does outside (reading ``power-mode --help``, the toast, and the opt-in auto-cool) is in
+``power_effects.py`` behind the small ``Effects`` interface, which this module only calls. The owner's own
 changes (read from the ``# mode:`` line that ``power-mode`` leaves in the TLP
 drop-in, no root needed) are recorded as feedback, because they are the owner's
 decision and the measure of how good the proposals are.
@@ -50,6 +52,7 @@ CATEGORIES = ("terminal", "ide", "browser", "video", "game", "other", "unknown")
 DEFAULT_TLP_CONF = "/etc/tlp.d/99-power-mode.conf"
 SUGGESTION_VERSION = 1
 HEARTBEAT_S = 600.0
+AUTO_RETRY_S = 120.0     # an auto-cool that did not take is not tried again sooner than this
 
 # app id / window class (lower case) per category. An entry ending in ``*`` is a
 # prefix; otherwise it matches the whole id or its last dotted segment
@@ -81,6 +84,11 @@ class AdvisorSettings:
     thermal_critical_c: float = 98.0     # sustained at or above: warn the owner (and cool at once)
     thermal_critical_window_s: float = 30.0
     notify_every_s: float = 600.0        # at most one critical-heat notification per this
+    auto_cool: bool = False              # opt in: apply "cool" by itself while the critical level holds
+    cool_below_c: float = 80.0           # cooled down: under this for ...
+    cool_below_s: float = 300.0          # ... this long, then suggest going back (never automatic)
+    override_cooldown_s: float = 1800.0  # after the owner undoes an auto-cool, no auto-cool for this
+    override_c: float = 105.0            # ... unless the package passes this
     warm_c: float = 85.0                 # at or above: never suggest performance
     load_pct: float = 70.0               # smoothed CPU above this ...
     load_window_s: float = 120.0         # ... over this window ...
@@ -128,6 +136,11 @@ def settings_from(raw: Any) -> AdvisorSettings:
             raw.get("thermal_critical_window_s"), base.thermal_critical_window_s, 5.0, 300.0
         ),
         notify_every_s=_num(raw.get("notify_every_s"), base.notify_every_s, 60.0, 86400.0),
+        auto_cool=raw.get("auto_cool") is True,
+        cool_below_c=_num(raw.get("cool_below_c"), base.cool_below_c, 40.0, 95.0),
+        cool_below_s=_num(raw.get("cool_below_s"), base.cool_below_s, 30.0, 3600.0),
+        override_cooldown_s=_num(raw.get("override_cooldown_s"), base.override_cooldown_s, 60.0, 86400.0),
+        override_c=_num(raw.get("override_c"), base.override_c, 90.0, 130.0),
         warm_c=_num(raw.get("warm_c"), base.warm_c, 50.0, 110.0),
         load_pct=_num(raw.get("load_pct"), base.load_pct, 20.0, 100.0),
         load_window_s=_num(raw.get("load_window_s"), base.load_window_s, 30.0, 900.0),
@@ -218,6 +231,15 @@ class PowerAdvisor:
         self.current: Optional[str] = None
         self._last_hb: Optional[float] = None
         self._last_notify: Optional[float] = None
+        # Auto-cool bookkeeping. ``_pre_cool`` is the profile the owner had before cool, so the
+        # advisor can suggest going back. ``_auto_cooled`` marks a cool that the advisor itself
+        # applied; ``_expect_auto`` lets the next reading of the mode file be recognised as
+        # that switch rather than as the owner's. ``_override_until`` is the owner's veto.
+        self._pre_cool = ""
+        self._auto_cooled = False
+        self._expect_auto = ""
+        self._override_until = 0.0
+        self._auto_attempt_at: Optional[float] = None
         # Whether the installed ``power-mode`` knows ``cool``. The observer reads it once at
         # start; until then (or when it does not) a thermal emergency falls back to ``saver``.
         self.cool_supported = False
@@ -235,8 +257,8 @@ class PowerAdvisor:
             self.category = categorize(self.s, app_id, klass)
 
     def _feed(self, now: float, sample: Mapping[str, Any]) -> None:
-        horizon = max(self.s.load_window_s, self.s.thermal_window_s, self.s.thermal_critical_window_s) \
-            + 2 * self.s.tick_s + 60
+        horizon = max(self.s.load_window_s, self.s.thermal_window_s, self.s.thermal_critical_window_s,
+                      self.s.cool_below_s) + 2 * self.s.tick_s + 60
         cpu = sample.get("cpu_pct")
         if isinstance(cpu, (int, float)):
             self._cpu.append((now, float(cpu)))
@@ -281,6 +303,14 @@ class PowerAdvisor:
     def _critical_sustained(self, now: float) -> Optional[float]:
         return self._sustained_at(now, self.s.thermal_critical_c, self.s.thermal_critical_window_s)
 
+    def _cooled(self, now: float) -> bool:
+        """The package has stayed under ``cool_below_c`` for ``cool_below_s`` (or has no sensor)."""
+        w = self._window(self._temp, now, self.s.cool_below_s)
+        if not w:
+            return True
+        covered = now - w[0][0] >= self.s.cool_below_s - 0.5 * self.s.tick_s
+        return covered and max(v for _, v in w) < self.s.cool_below_c
+
     def _idle_for(self, now: float) -> float:
         if self._quiet_since is None:
             return 0.0
@@ -317,6 +347,17 @@ class PowerAdvisor:
         idle = self._idle_for(now)
         if idle >= s.idle_s:
             reasons.append(f"idle {idle / 60:.0f} min")
+        if hot is None and self.current == COOL:
+            # The owner (or the advisor) put the machine in cool. Hold the proposal there until the
+            # package has been under cool_below_c for a while, then suggest the previous profile.
+            # Suggest only: nothing here ever switches back.
+            if not self._cooled(now):
+                return COOL, [f"holding cool until the package is under {s.cool_below_c:.0f}C"], False
+            if not reasons:
+                back = self._pre_cool or s.default_profile
+                return back, [
+                    f"cooled down: package under {s.cool_below_c:.0f}C for {s.cool_below_s / 60:.0f} min, back to {back}"
+                ], True  # adopted at once, like the heat that preceded it
         if reasons:
             return (relief if hot is not None else "saver"), reasons, critical
         w = self._window(self._cpu, now, s.load_window_s)
@@ -373,14 +414,49 @@ class PowerAdvisor:
                 self._cand, self._cand_since = cand, now
             if now - (self._cand_since or now) >= self.s.hysteresis_s:
                 self._adopt(now, cand, reasons, events, force=True)
-        events.extend(self._thermal_alarm(now))
+        request, auto_state = self._auto_cool_request(now)
+        if request is not None:
+            events.append(request)
+        events.extend(self._thermal_alarm(now, auto_state))
         if self._last_hb is None or now - self._last_hb >= HEARTBEAT_S:
             self._last_hb = now
             if not any(k == "policy_decision" for k, _ in events):
                 events.append(("power_heartbeat", {"suggested": self.suggested, "current": self.current or ""}))
         return events
 
-    def _thermal_alarm(self, now: float) -> list[Event]:
+    def _auto_cool_request(self, now: float) -> tuple[Optional[Event], str]:
+        """Ask the observer to apply ``cool`` when auto-cool is on and the critical level holds.
+
+        Returns the request (or ``None``) and a short state for the notification: ``off``,
+        ``unavailable`` (no ``cool`` in the installed ``power-mode``), ``already_cool``,
+        ``paused`` (the owner undid an earlier auto-cool), ``pending`` (tried a moment ago)
+        or ``applying``. The owner's veto holds for ``override_cooldown_s`` unless the
+        package passes ``override_c``.
+        """
+        s = self.s
+        crit = self._critical_sustained(now)
+        if not s.auto_cool or crit is None:
+            return None, "off"
+        if not self.cool_supported:
+            return None, "unavailable"
+        if self.current == COOL:
+            return None, "already_cool"
+        latest = self._temp[-1][1] if self._temp else crit
+        if now < self._override_until and latest <= s.override_c:
+            return None, "paused"
+        if self._auto_attempt_at is not None and now - self._auto_attempt_at < AUTO_RETRY_S:
+            return None, "pending"
+        self._auto_attempt_at = now
+        return ("auto_cool", {"temp_c": round(latest, 1), "previous": self.current or ""}), "applying"
+
+    def note_auto_cool(self, now: float, previous: str) -> None:
+        """The observer applied ``cool`` for us: expect it in the mode file, remember what to go back to."""
+        self._auto_cooled = True
+        self._expect_auto = COOL
+        self._auto_attempt_at = now
+        self._pre_cool = previous if previous in PROFILES else ""
+
+    def _thermal_alarm(self, now: float, auto: str = "off") -> list[Event]:
         """One ``thermal_critical`` request while the package holds the critical level.
 
         Rate limited: at most one per ``notify_every_s``. It is a request for the observer to
@@ -399,6 +475,7 @@ class PowerAdvisor:
                 "sustained_c": round(crit, 1),
                 "window_s": self.s.thermal_critical_window_s,
                 "current": self.current or "",
+                "auto": auto,
             },
         )]
 
@@ -429,6 +506,21 @@ class PowerAdvisor:
         if mode == self.current:
             return []
         previous, self.current = self.current, mode
+        if self._expect_auto == mode:  # the advisor's own auto-cool landed: not the owner's change
+            self._expect_auto = ""
+            return []
+        self._expect_auto = ""
+        if mode == COOL:
+            self._auto_cooled = False
+            if previous in PROFILES:
+                self._pre_cool = previous
+        else:
+            if self._auto_cooled and not self._cooled(now):
+                # The owner undid an auto-cool while it was still warm: do not fight them.
+                self._override_until = now + self.s.override_cooldown_s
+            self._auto_cooled = False
+            if previous == COOL:
+                self._pre_cool = ""
         return [(
             "owner_power_change",
             {
@@ -558,18 +650,47 @@ class PowerAdvisorObserver:
         with self._lock:
             events = self.advisor.step(now, sample, read_mode(self.tlp_conf))
             payload = self.advisor.payload(now)
+        alarm: Optional[dict[str, Any]] = None
+        request: Optional[dict[str, Any]] = None
         for kind, fields in events:
             if kind == "thermal_critical":
-                self._warn(fields)
+                alarm = fields
+            elif kind == "auto_cool":
+                request = fields
             else:
                 self._emit(kind, fields)
+        auto, previous, detail = alarm.get("auto", "off") if alarm else "off", "", ""
+        if request is not None:
+            auto, previous, detail = self._auto_cool(now, request)
+        if alarm is not None or request is not None:
+            # A rate-limited alarm still speaks when the advisor has just acted on its own.
+            self._warn(alarm or {"temp_c": request.get("temp_c"), "sustained_c": request.get("temp_c"),
+                                 "window_s": self.settings.thermal_critical_window_s,
+                                 "current": request.get("previous")},
+                       auto, previous, detail)
         if payload is not None and self.out_path is not None:
             try:
                 write_json_atomic(self.out_path, _clean(payload))
             except OSError:
                 pass
 
-    def _warn(self, fields: dict[str, Any]) -> None:
+    def _auto_cool(self, now: float, request: dict[str, Any]) -> tuple[str, str, str]:
+        """Apply ``cool`` (the owner opted in) and record it. Returns ``(state, previous, detail)``."""
+        previous = str(request.get("previous") or "")
+        try:
+            ok, detail = self.effects.apply_cool()
+        except Exception as exc:  # the advisor outlives any failure of the switch
+            ok, detail = False, type(exc).__name__
+        if ok:
+            with self._lock:
+                self.advisor.note_auto_cool(now, previous)
+        self._emit("auto_cool", {
+            "type": "power_auto_cool", "temp_c": request.get("temp_c"), "previous": previous,
+            "new": "cool", "ok": bool(ok), "result": detail[:120],
+        })
+        return ("applied" if ok else "failed"), previous, detail
+
+    def _warn(self, fields: dict[str, Any], auto: str = "off", previous: str = "", detail: str = "") -> None:
         """The package holds the critical level: tell the owner what is eating the CPU.
 
         The toast names the top consumers (names and percentages only). Nothing is stopped.
@@ -584,6 +705,8 @@ class PowerAdvisorObserver:
                 consumers=consumers,
                 current=str(fields.get("current") or ""),
                 cool_supported=self.advisor.cool_supported,
+                auto=auto, previous=previous, detail=detail,
+                cool_below_c=self.settings.cool_below_c, cool_below_s=self.settings.cool_below_s,
             )
             delivered = self.effects.notify(text)
         except Exception:  # a failed toast must never stop the advisor
@@ -591,10 +714,12 @@ class PowerAdvisorObserver:
         self._emit("thermal_critical", {
             "temp_c": fields.get("temp_c"), "sustained_c": fields.get("sustained_c"),
             "current": fields.get("current"), "consumers": len(consumers), "notified": bool(delivered),
+            "auto": auto,
         })
 
     def run(self, stop: threading.Event) -> None:
-        self._on_state("active", f"every {self.settings.tick_s:g}s, proposes only")
+        note = "proposes, and cools by itself when the package is critical" if self.settings.auto_cool else "proposes only"
+        self._on_state("active", f"every {self.settings.tick_s:g}s, {note}")
         self._emit("power_advisor", {"state": "start", "tick_s": self.settings.tick_s})
         try:
             while not stop.is_set():

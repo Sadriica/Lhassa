@@ -135,7 +135,7 @@ JSONL files to the history. With no `enabled` list in `~/.lhassa/observe.json`
 | `observe status` | Which observers are active and when each last wrote an event | `lhassa observe status` |
 | `observe hook <bash\|zsh>` | Print the shell hook to source from your rc file; it is never installed for you | `lhassa observe hook bash` |
 | `observe example-config` | Print an example `observe.json`; nothing is written | `lhassa observe example-config` |
-| `observe power report` | The power advisor's proposals against your own choices: time, agreement, matrix, reasons (`--days`, `--window-min`, `--json`). The advisor only proposes; it never changes the profile | `lhassa observe power report --days 7` |
+| `observe power report` | The power advisor's proposals against your own choices: time, agreement, matrix, reasons (`--days`, `--window-min`, `--json`). The advisor only proposes, except for the opt-in `auto_cool` (see `doc/observe.md`) | `lhassa observe power report --days 7` |
 
 ## `lhassa action`: run a registered action
 

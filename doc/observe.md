@@ -9,7 +9,7 @@ system  /proc, /sys        -> resource_sample   every 30 s
 sway    $SWAYSOCK (IPC)    -> window_focus, workspace_focus
 shell   bash/zsh hook      -> shell_cmd
 files   inotify (ctypes)   -> file_event        only folders you declare
-power   advisor (opt-in)   -> policy_decision, owner_power_change   proposes only
+power   advisor (opt-in)   -> policy_decision, owner_power_change   proposes (cools only with auto_cool)
 ```
 
 Every event goes through one door, `ObserveWriter`, which applies the never-keep
@@ -131,12 +131,14 @@ configure it first (`lhassa observe example-config`).
 For the sway observer the user manager needs `SWAYSOCK`
 (`systemctl --user import-environment SWAYSOCK` from your sway config).
 
-## The power advisor (proposes, never acts)
+## The power advisor (proposes; acts only if you opt in to auto-cool)
 
 An opt-in observer that watches what you are doing and works out which power
-profile (`saver`, `balanced`, `performance`, and `cool` in a thermal emergency) it *would* propose, and why. It never
-changes the profile: it runs no process, calls no action and writes nothing under
-`/etc` (a test enforces this). Your own changes are your decisions; they are
+profile (`saver`, `balanced`, `performance`, and `cool` in a thermal emergency) it *would* propose, and why. By
+default it never changes the profile: the rule engine (`power_advisor.py`) runs no
+process, calls no action and writes nothing under `/etc` (a test enforces this). The only
+exception is the opt-in `auto_cool` below, which lives in its own module and can only ever
+apply `cool`. Your own changes are your decisions; they are
 recorded as feedback so that after a trial period a report says where the proposals
 were right.
 
@@ -176,7 +178,7 @@ proposals for "normal use" drew as many disagreements as agreements (of 8 such
 proposals the owner agreed 4 times, moved to `saver` 3 times and to `performance`
 once). A default the owner keeps overriding is a poor default, so normal use now
 proposes `saver`, and `performance` is still proposed under sustained load on AC.
-The change is to what is *proposed*; the advisor still never changes the profile.
+The change is to what is *proposed*; the rule engine still never changes the profile.
 Set `"default_profile": "balanced"` (or `"performance"`) in the `power_advisor`
 section to restore the old behaviour. The measurement continues for another week
 under the new rule so the report can show whether agreement improves.
@@ -202,6 +204,35 @@ limited to one per 10 minutes (`notify_every_s`). The history gets a
 the toast was delivered, never the program names. No toast is possible without a
 notification daemon; the proposal still stands.
 
+**Auto-cool (opt-in, off by default).** The thermal protection above only warns. If you
+want the laptop to protect itself, set `auto_cool` in the `power_advisor` section:
+
+```json
+{ "power_advisor": { "enabled": true, "auto_cool": true } }
+```
+
+With it on, when the package holds the critical level (98 C for 30 s) and the active mode
+is not already `cool`, the observer applies `cool` through `lhassa action run power_mode
+--param mode=cool`, the same governed path the status-bar menu uses (allowlist, review log;
+nothing in the observer runs `sudo` or writes `/etc`). That command is started as a
+transient user unit with `systemd-run --user`, because the observer's own unit forbids
+new privileges and mounts `/etc` read-only, and `power-mode` needs both. The switch is
+recorded as an `auto_cool` event (`previous`, `new`, `ok`, a short `result`) and the
+same toast says what was done and what the mode was before. A switch that fails is
+reported and retried no sooner than two minutes later. To turn it off, remove the key or
+set it to `false` and restart `lhassa-observe`.
+
+* **Going back is only suggested.** Once the package has stayed under 80 C for 5 minutes
+  (`cool_below_c`, `cool_below_s`) while the mode is `cool`, the proposal becomes the
+  mode you had before (the `default_profile` when that is unknown). Nothing switches
+  back by itself, and this also applies when you chose `cool` by hand.
+* **It does not fight you.** If you change the mode by hand after an auto-cool while the
+  package is still warm, auto-cool pauses for 30 minutes (`override_cooldown_s`), unless
+  the package passes 105 C (`override_c`). Following the "go back" suggestion does not
+  start the pause. The toast says when auto-cool is paused.
+* It needs a `power-mode` that lists `cool`; without it nothing is applied and the
+  proposal stays `saver`.
+
 Hysteresis: a proposal that differs from the current one is adopted only after it
 has held, unbroken, for ten minutes; the thermal and critical-battery cases are
 adopted at once. The first proposal after start is adopted at once. The reasons are
@@ -216,7 +247,8 @@ every string through never-keep):
 | `policy_decision` | `type: "power_suggestion"`, `suggested`, `previous`, `current`, `reasons[]`, `inputs` (`cpu_pct`, `temp_c`, `bat_pct`, `ac`, `app_category`, `idle_s`) |
 | `owner_power_change` | `previous`, `new`, `suggestion_at_that_time`, `agreed`, `seconds_since_suggestion`, `reasons[]` |
 | `power_heartbeat` | `suggested`, `current`, every 10 min (bounds the time accounting) |
-| `thermal_critical` | `temp_c`, `sustained_c`, `current`, `consumers` (a count), `notified` |
+| `thermal_critical` | `temp_c`, `sustained_c`, `current`, `consumers` (a count), `notified`, `auto` (`off`, `applied`, `failed`, `paused`, `unavailable`, `already_cool`, `pending`) |
+| `auto_cool` | `type: "power_auto_cool"`, `temp_c`, `previous`, `new: "cool"`, `ok`, `result` (only with `auto_cool` on) |
 | `power_advisor` | `state: "start"` or `"stop"` |
 
 Your profile is read every tick from the `# mode:` line of
