@@ -232,9 +232,13 @@ class PowerAdvisor:
 
     # ----- derived signals --------------------------------------------------
 
-    @staticmethod
-    def _window(dq: "deque[tuple[float, float]]", now: float, span: float) -> list[tuple[float, float]]:
-        return [(t, v) for t, v in dq if now - t <= span]
+    def _window(self, dq: "deque[tuple[float, float]]", now: float, span: float) -> list[tuple[float, float]]:
+        # Samples arrive about every tick, but never exactly: a tick of 30.02 s would push
+        # the sample that opens a 60 s window just outside it, leaving only half the span
+        # covered, so a sustained condition could never be confirmed. Half a tick of slack
+        # keeps that opening sample in without letting an older one count.
+        slack = 0.5 * self.s.tick_s
+        return [(t, v) for t, v in dq if now - t <= span + slack]
 
     def _smoothed_cpu(self, now: float) -> Optional[float]:
         w = self._window(self._cpu, now, self.s.load_window_s)

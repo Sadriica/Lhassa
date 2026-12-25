@@ -107,6 +107,22 @@ def test_thermal_relief_sustained_and_immediate():
     assert d["suggested"] == "saver" and d["reasons"][0].startswith("thermal relief: package 92C")
 
 
+def test_thermal_relief_fires_when_ticks_drift_past_thirty_seconds():
+    # Real samples arrive a little late (30.02 s here). The thermal rule must still see a
+    # covered 60 s window; before the fix it never fired at this cadence.
+    adv = PowerAdvisor(B)
+    ev, _ = run(adv, 150, step=30.02, temp=101.0, cpu=60)
+    thermal = [d for d in decisions(ev) if d["reasons"] and d["reasons"][0].startswith("thermal relief: package 101C")]
+    assert thermal and thermal[-1]["suggested"] == "saver"
+    assert adv.suggested == "saver"
+
+
+def test_sustained_load_still_confirms_with_drifting_ticks():
+    adv = PowerAdvisor(B)
+    run(adv, 900, step=30.02, cpu=95.0, temp=60.0)
+    assert adv.suggested in {"performance", "balanced"}
+
+
 def test_single_hot_spike_is_not_thermal():
     adv = PowerAdvisor(B)
     run(adv, 120, temp=60.0, cpu=40)
