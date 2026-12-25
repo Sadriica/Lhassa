@@ -184,8 +184,10 @@ section to restore the old behaviour. The measurement continues for another week
 under the new rule so the report can show whether agreement improves.
 
 **`cool` and the thermal rule.** `power-mode cool` is the emergency mode: turbo and
-HWP dynamic boost off, a 60 % CPU cap, EPP `power`, the `quiet` platform profile, the
-same on AC and battery (`saver` keeps turbo and a full cap on AC, so it does not cool
+HWP dynamic boost off, a 60 % CPU cap, EPP `power` and the `performance` platform
+profile, the same on AC and battery. The profile is `performance` because the
+firmware ties its fan curve to it and this laptop exposes no direct fan control, so
+it gives the fastest fans while the CPU caps keep the heat low (`saver` keeps turbo and a full cap on AC, so it does not cool
 a plugged-in laptop). The thermal rule is checked first and ignores usage, app
 category, AC and idle. At start the observer reads `power-mode --help` once (it runs
 nothing else, and never as root) and caches whether it lists `cool`; without it the
